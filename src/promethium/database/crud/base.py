@@ -36,6 +36,7 @@ from sqlalchemy.sql import Select
 from sqlalchemy.sql.selectable import Join
 
 from ... import cfg
+from ...schemas import SearchOptions
 from ..engine import PromethiumBase
 
 
@@ -138,11 +139,11 @@ class CRUDBase(
     async def basic_search(
         self,
         db: AsyncSession,
-        search_options: SearchOptionsInternal,
+        search_options: SearchOptions,
         raw_return: bool = False,
         query: Optional[Select] = None,
         global_filter_callback: Optional[Callable[[Select], Select]] = None,
-        root_model: Optional[type[OvermindBase]] = None,
+        root_model: Optional[type[PromethiumBase]] = None,
     ) -> Tuple[int | None, List[SchemaType] | Sequence[Row[Any]]]:
         if root_model is None:
             root_model = self.model
@@ -183,9 +184,6 @@ class CRUDBase(
         # -----------------------------
         # Filtering
         # -----------------------------
-        if search_options.global_filter not in (None, ""):
-            ast = parse_query(search_options.global_filter)
-            query = compile_query(query=query, ast_root=ast, default_root=root_model)
 
         if global_filter_callback:
             query = global_filter_callback(query)
