@@ -227,6 +227,23 @@ class Invoice(InvoiceBase):
     )
 
 
+class InvoiceVoid(BaseModel):
+    """
+    API payload for voiding an invoice.
+    """
+
+    reason: Optional[str] = Field(
+        default=None,
+        title="Reason",
+        description="Why the invoice was voided.",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
 class InvoiceSearchOptions(SearchOptions):
     """
     Search and filtering options for querying invoices.

@@ -309,6 +309,86 @@ class DeliveryOrder(DeliveryOrderBase):
     )
 
 
+class DeliveryOrderSchedule(BaseModel):
+    """
+    API payload for assigning a day, driver and truck to an order.
+    """
+
+    scheduled_on: date = Field(
+        title="Scheduled On",
+        description="Planned delivery date.",
+    )
+
+    driver_pid: UUID = Field(
+        title="Driver PID",
+        description="Identifier of the driver to assign.",
+    )
+
+    truck_pid: UUID = Field(
+        title="Truck PID",
+        description="Identifier of the truck to assign.",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
+class DeliveryOrderComplete(BaseModel):
+    """
+    API payload for recording what was delivered.
+    """
+
+    delivered_gallons: Decimal = Field(
+        gt=0,
+        max_digits=8,
+        decimal_places=2,
+        title="Delivered Gallons",
+        description="Gallons actually delivered.",
+    )
+
+    delivered_at: Optional[dt] = Field(
+        default=None,
+        title="Delivered At",
+        description="Timestamp the delivery was completed. Defaults to now.",
+    )
+
+    delivery_notes: Optional[str] = Field(
+        default=None,
+        title="Delivery Notes",
+        description="Notes from the driver.",
+    )
+
+    create_invoice: bool = Field(
+        default=True,
+        title="Create Invoice",
+        description="Raise the invoice from the delivered gallons.",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
+class DeliveryOrderCancel(BaseModel):
+    """
+    API payload for cancelling an order.
+    """
+
+    reason: Optional[str] = Field(
+        default=None,
+        title="Reason",
+        description="Why the order was cancelled.",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
 class DeliveryOrderSearchOptions(SearchOptions):
     """
     Search and filtering options for querying delivery orders.

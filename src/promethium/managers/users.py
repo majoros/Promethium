@@ -158,7 +158,7 @@ class UserFactory(
         self._check_role_fields(data.role, data.license_number, data.license_expires_on, data.hire_date)
 
         db_data = s.UserDBCreate(
-            **data.model_dump(exclude={"password", "email"}),
+            **data.model_dump(exclude={"email"}),
             email=email,
         )
         return await super().create(db_data)

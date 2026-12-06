@@ -90,13 +90,6 @@ class UserCreate(UserBase):
     API payload for creating a user.
     """
 
-    password: str = Field(
-        min_length=8,
-        max_length=128,
-        title="Password",
-        description="Plaintext password. Hashed before storage, never stored or returned.",
-    )
-
     model_config = ConfigDict(
         from_attributes=True,
         populate_by_name=True,
@@ -105,14 +98,9 @@ class UserCreate(UserBase):
 
 class UserDBCreate(UserBase):
     """
-    Internal schema for database insertion of a user. Carries the password hash,
-    never the plaintext password.
+    Internal schema for database insertion of a user. Authentication is handled
+    outside this table, so it currently adds nothing to UserBase.
     """
-
-    hashed_password: str = Field(
-        title="Hashed Password",
-        description="Password hash produced by the manager layer.",
-    )
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -192,7 +180,7 @@ class UserUpdate(BaseModel):
 
 class User(UserBase):
     """
-    Full user representation returned by the API. Never includes the password hash.
+    Full user representation returned by the API.
     """
 
     pid: UUID = Field(

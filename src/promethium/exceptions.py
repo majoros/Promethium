@@ -1,9 +1,13 @@
 import functools
 import inspect
+from datetime import UTC, datetime
 from typing import Callable, Optional, Type
 
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from loguru import logger
 from sqlalchemy.exc import IntegrityError, NoResultFound
+from starlette.responses import JSONResponse
 
 
 class PromethiumError(Exception):
@@ -213,3 +217,109 @@ def error_handler_factory(
         return wrapper
 
     return decorator
+
+
+# -----------------------------
+# HTTP responses
+# -----------------------------
+# HTTP status for each error class. Subclasses fall back to the nearest listed base.
+HTTP_STATUS_BY_ERROR: dict[type[PromethiumError], int] = {
+    PromethiumNotFoundError: 404,
+    PromethiumDuplicateError: 409,
+    PromethiumConflictError: 409,
+    PromethiumInvalidStateError: 409,
+    PromethiumInvalidError: 400,
+    PromethiumValueError: 400,
+    PromethiumAuthError: 401,
+    PromethiumForbiddenError: 403,
+    PromethiumError: 500,
+}
+
+
+def http_status_for(exc: PromethiumError) -> int:
+    for cls in type(exc).__mro__:
+        if cls in HTTP_STATUS_BY_ERROR:
+            return HTTP_STATUS_BY_ERROR[cls]
+    return 500
+
+
+def _error_body(status_code: int, message: str, errors: list[dict], debug=None) -> dict:
+    """Same shape as schemas.PromethiumResponse, built by hand to avoid a circular import."""
+    return {
+        "status": "ERROR",
+        "code": status_code,
+        "message": message,
+        "data": None,
+        "errors": errors,
+        "debug": debug,
+        "context": {},
+        "meta": {
+            "total_row_count": -1,
+            "timestamp": datetime.now(UTC).isoformat(),
+            "api_version": "v1",
+        },
+    }
+
+
+async def promethium_error_handler(request: Request, exc: PromethiumError) -> JSONResponse:
+    status_code = http_status_for(exc)
+    log = getattr(logger, getattr(exc, "log_level", "error"), logger.error)
+    log(
+        "{} on {} {}: {} (cause={!r})",
+        type(exc).__name__, request.method, request.url.path, str(exc), exc.__cause__,
+    )
+    object_name = getattr(exc, "object_name", None) or "unknown"
+    debug = str(exc.__cause__) if exc.__cause__ else None
+    return JSONResponse(
+        status_code=status_code,
+        content=_error_body(
+            status_code,
+            str(exc),
+            [{"field": object_name, "label": type(exc).__name__, "message": str(exc)}],
+            debug=debug,
+        ),
+    )
+
+
+async def request_validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = []
+    for err in exc.errors():
+        loc = [str(part) for part in err.get("loc", ()) if part not in ("body", "query", "path")]
+        errors.append(
+            {
+                "field": ".".join(loc) or "request",
+                "label": "Validation Error",
+                "message": err.get("msg", "Invalid value"),
+            }
+        )
+    logger.warning("Validation failed on {} {}: {}", request.method, request.url.path, errors)
+    return JSONResponse(
+        status_code=422,
+        content=_error_body(422, "Request validation failed.", errors),
+    )
+
+
+def register_common_handlers(app: FastAPI) -> None:
+    """Attach the JSON error handlers to a FastAPI app."""
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        return await request_validation_error_handler(request, exc)
+
+    @app.exception_handler(PromethiumError)
+    async def pm_error_handler(request: Request, exc: PromethiumError):
+        return await promethium_error_handler(request, exc)
+
+    @app.exception_handler(Exception)
+    async def catch_all_exception_handler(request: Request, exc: Exception):
+        """Catch-all so the API always answers with JSON and never a bare traceback."""
+        logger.opt(exception=exc).critical("Unhandled exception in API: {}: {}", type(exc).__name__, str(exc))
+        return JSONResponse(
+            status_code=500,
+            content=_error_body(
+                500,
+                "An unexpected internal error occurred.",
+                [{"field": "unknown", "label": "Error", "message": "An unexpected error occurred"}],
+                debug=f"{type(exc).__name__}: {exc}",
+            ),
+        )
