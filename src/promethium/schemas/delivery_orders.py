@@ -113,6 +113,36 @@ class DeliveryOrderCreate(DeliveryOrderBase):
     )
 
 
+class DeliveryOrderDBCreate(DeliveryOrderBase):
+    """
+    Internal schema for database insertion of a delivery order. The manager layer
+    assigns the order number and creator.
+    """
+
+    order_number: str = Field(
+        max_length=32,
+        title="Order Number",
+        description="Human-readable order number. Unique.",
+    )
+
+    status: OrderStatuses = Field(
+        default=OrderStatuses.PENDING,
+        title="Status",
+        description="Initial lifecycle status.",
+    )
+
+    created_by_pid: Optional[UUID] = Field(
+        default=None,
+        title="Created By PID",
+        description="Identifier of the user creating the order.",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
 class DeliveryOrderUpdate(BaseModel):
     """
     API payload for partially updating a delivery order.

@@ -79,6 +79,29 @@ class PaymentCreate(PaymentBase):
     )
 
 
+class PaymentDBCreate(PaymentBase):
+    """
+    Internal schema for database insertion of a payment. The manager layer resolves
+    the payment date and records who entered it.
+    """
+
+    paid_on: date = Field(
+        title="Paid On",
+        description="Date the payment was received.",
+    )
+
+    recorded_by_pid: Optional[UUID] = Field(
+        default=None,
+        title="Recorded By PID",
+        description="Identifier of the user recording the payment.",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
 class PaymentUpdate(BaseModel):
     """
     API payload for partially updating a payment.

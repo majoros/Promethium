@@ -68,7 +68,7 @@ class Invoices(HasPid, HasTimestamps, PromethiumBase):
         back_populates="invoice",
         cascade="all, delete-orphan",
         passive_deletes=True,
-        lazy="raise",
+        lazy="selectin",
     )
 
     __table_args__ = (

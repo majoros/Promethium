@@ -103,6 +103,23 @@ class UserCreate(UserBase):
     )
 
 
+class UserDBCreate(UserBase):
+    """
+    Internal schema for database insertion of a user. Carries the password hash,
+    never the plaintext password.
+    """
+
+    hashed_password: str = Field(
+        title="Hashed Password",
+        description="Password hash produced by the manager layer.",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
 class UserUpdate(BaseModel):
     """
     API payload for partially updating an existing user.

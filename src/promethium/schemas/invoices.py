@@ -89,6 +89,48 @@ class InvoiceCreate(InvoiceBase):
     )
 
 
+class InvoiceDBCreate(InvoiceBase):
+    """
+    Internal schema for database insertion of an invoice. The manager layer assigns
+    the invoice number, resolves the dates and computes the total.
+    """
+
+    invoice_number: str = Field(
+        max_length=32,
+        title="Invoice Number",
+        description="Human-readable invoice number. Unique.",
+    )
+
+    status: InvoiceStatuses = Field(
+        default=InvoiceStatuses.OPEN,
+        title="Status",
+        description="Initial lifecycle status.",
+    )
+
+    issued_on: date = Field(
+        title="Issued On",
+        description="Invoice date.",
+    )
+
+    due_on: date = Field(
+        title="Due On",
+        description="Payment due date.",
+    )
+
+    total: Decimal = Field(
+        ge=0,
+        max_digits=10,
+        decimal_places=2,
+        title="Total",
+        description="Subtotal plus tax.",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+    )
+
+
 class InvoiceUpdate(BaseModel):
     """
     API payload for partially updating an invoice.

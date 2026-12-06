@@ -48,7 +48,7 @@ class Customers(HasPid, HasEnabled, HasTimestamps, PromethiumBase):
         back_populates="customer",
         cascade="all, delete-orphan",
         passive_deletes=True,
-        lazy="raise",
+        lazy="selectin",
     )
     orders: Mapped[list["DeliveryOrders"]] = relationship(
         "DeliveryOrders",

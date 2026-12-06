@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date, datetime, timezone
 from typing import (
     Any,
     Callable,
@@ -17,11 +18,14 @@ from typing import (
 from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy import (
+    JSON,
     Boolean,
+    Date,
     DateTime,
     Enum,
     Integer,
     String,
+    Uuid,
     and_,
     cast,
     delete,
@@ -29,7 +33,6 @@ from sqlalchemy import (
     literal,
     select,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
@@ -39,6 +42,39 @@ from ... import cfg
 from ...schemas import SearchOptions
 from ..engine import PromethiumBase
 
+
+def _parse_iso_datetime(raw: Optional[str]) -> Optional[datetime]:
+    if not raw:
+        return None
+    dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def _parse_iso_date(raw: Optional[str]) -> Optional[date]:
+    if not raw:
+        return None
+    return datetime.fromisoformat(raw.replace("Z", "+00:00")).date()
+
+
+def _build_datetime_range_filter(col, value, date_only: bool = False):
+    """
+    Build a range filter for DateTime or Date columns from a two-element
+    [start, end] list of ISO strings. Either end may be empty/None.
+    """
+    if not isinstance(value, list) or len(value) != 2:
+        return None
+    parse = _parse_iso_date if date_only else _parse_iso_datetime
+    start = parse(value[0])
+    end = parse(value[1])
+    if start and end:
+        return and_(col >= start, col <= end)
+    if start:
+        return col >= start
+    if end:
+        return col <= end
+    return None
 
 
 ModelType = TypeVar("ModelType", bound=PromethiumBase)
@@ -203,13 +239,13 @@ class CRUDBase(
 
                     base_col = getattr(root_model, base_col_name)
 
-                    # Check if the base column is JSONB
+                    # Check if the base column is JSON / JSONB
                     try:
                         base_col_type = base_col.property.columns[0].type
                     except (AttributeError, IndexError):
                         continue
 
-                    if isinstance(base_col_type, (UniversalJSON, JSONB)):
+                    if isinstance(base_col_type, JSON):
                         # Use JSONB ->> operator for text extraction
                         # The [] operator uses -> (returns JSONB), but we need ->> (returns text)
                         # Using op('->>') with literal() to explicitly use the text extraction operator
@@ -236,6 +272,10 @@ class CRUDBase(
                     range_filter = _build_datetime_range_filter(col, f.value)
                     if range_filter is not None:
                         filters.append(range_filter)
+                elif isinstance(col_type, Date):
+                    range_filter = _build_datetime_range_filter(col, f.value, date_only=True)
+                    if range_filter is not None:
+                        filters.append(range_filter)
                 elif isinstance(col_type, Enum):
                     # If the value is a list assume strings and do an in_
                     if isinstance(f.value, list):
@@ -254,12 +294,11 @@ class CRUDBase(
                     filters.append(
                         col.is_(str(f.value).lower() in ("true", "1", "yes", "enabled", "active"))
                     )
-                elif isinstance(col_type, UniversalUUID):
-                    # UniversalUUID may be postgres UUID or string-backed (sqlite)
-                    if isinstance(col.type.impl, PG_UUID):
-                        filters.append(col == uuid.UUID(str(f.value)))
+                elif isinstance(col_type, Uuid):
+                    if isinstance(f.value, list):
+                        filters.append(col.in_([uuid.UUID(str(v)) for v in f.value]))
                     else:
-                        filters.append(col == str(f.value))
+                        filters.append(col == uuid.UUID(str(f.value)))
 
             if filters:
                 query = query.where(and_(*filters))
