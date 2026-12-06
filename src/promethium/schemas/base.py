@@ -14,6 +14,7 @@ from typing import (
 )
 import uuid
 
+from .. import exceptions as exp
 from pydantic import (
     BaseModel,
     Field,
@@ -226,7 +227,7 @@ def _parse_json(raw, item_cls):
     try:
         return json.loads(raw)
     except (json.JSONDecodeError, TypeError) as e:
-        raise OverMindInvalidError("Malformed search parameter", object_name=item_cls.__name__) from e
+        raise exp.PromethiumValueError("Malformed search parameter", object_name=item_cls.__name__) from e
 
 
 def _coerce_json_entry(raw_str, item_cls):
