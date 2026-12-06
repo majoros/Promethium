@@ -1,0 +1,398 @@
+from __future__ import annotations
+
+import uuid
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generic,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+    TypeVar,
+    Union,
+)
+
+from loguru import logger
+from pydantic import BaseModel
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Enum,
+    Integer,
+    String,
+    and_,
+    cast,
+    delete,
+    func,
+    literal,
+    select,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
+from sqlalchemy.engine import Row
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import Select
+from sqlalchemy.sql.selectable import Join
+
+from ... import cfg
+from ..engine import PromethiumBase
+
+
+
+ModelType = TypeVar("ModelType", bound=PromethiumBase)
+CreateSchemaType = TypeVar("CreateSchemaType", bound=BaseModel)
+UpdateSchemaType = TypeVar("UpdateSchemaType", bound=BaseModel)
+FilterSchemaType = TypeVar("FilterSchemaType", bound=BaseModel)
+SchemaType = TypeVar("SchemaType", bound=BaseModel)
+
+
+class CRUDBase(
+    Generic[SchemaType, CreateSchemaType, UpdateSchemaType, FilterSchemaType]
+):
+    def __init__(self, model: type[ModelType], schema: type[SchemaType]):
+        self.model = model
+        self.schema = schema
+
+    # -----------------------------
+    # Debug helpers
+    # -----------------------------
+    @staticmethod
+    def _sql_trace(db: AsyncSession, query: Select) -> None:
+        # compile is expensive; keep it lazy
+        bind = db.get_bind()
+        if bind is None:
+            return
+
+        if cfg.env.DEBUG:
+            logger.opt(lazy=True).debug(
+                "Search Query: {sql}",
+                sql=lambda: query.compile(
+                    dialect=bind.dialect,
+                    compile_kwargs={"literal_binds": True},
+                ),
+            )
+
+    # -----------------------------
+    # Conversion helpers
+    # -----------------------------
+    def _convert(self, data: Optional[Sequence[Any]]) -> List[SchemaType]:
+        if not data:
+            return []
+        # IMPORTANT: v2 needs from_attributes=True for ORM instances
+        return [self.schema.model_validate(obj, from_attributes=True) for obj in data]
+
+    # -----------------------------
+    # Read
+    # -----------------------------
+    async def get_by_pid(
+        self,
+        db: AsyncSession,
+        pid: uuid.UUID,
+        include_pending: bool = True,
+    ) -> Optional[SchemaType]:
+        stmt = select(self.model).where(self.model.pid == pid)
+
+        if hasattr(self.model, "pending") and not include_pending:
+            stmt = stmt.where(self.model.pending.is_(False))
+
+        result = await db.execute(stmt)
+        # intentional: scalar_one raises on missing asset
+        obj = result.scalar_one()
+        if obj is None:
+            return None
+        return self.schema.model_validate(obj, from_attributes=True)
+
+    async def get_multiple(
+        self,
+        db: AsyncSession,
+        pids: List[uuid.UUID],
+        include_pending: bool = True,
+    ) -> List[SchemaType]:
+        stmt = select(self.model).where(self.model.pid.in_(pids))
+
+        if hasattr(self.model, "pending") and not include_pending:
+            stmt = stmt.where(self.model.pending.is_(False))
+
+        result = await db.execute(stmt)
+        objs = result.scalars().all()
+        return self._convert(objs)
+
+    async def get_all(
+        self,
+        db: AsyncSession,
+        include_pending: bool = False,
+    ) -> List[SchemaType]:
+        stmt = select(self.model)
+
+        if hasattr(self.model, "pending") and not include_pending:
+            stmt = stmt.where(self.model.pending.is_(False))
+
+        result = await db.execute(stmt)
+        objs = result.scalars().all()
+        return self._convert(objs)
+
+    # -----------------------------
+    # Search
+    # -----------------------------
+    async def basic_search(
+        self,
+        db: AsyncSession,
+        search_options: SearchOptionsInternal,
+        raw_return: bool = False,
+        query: Optional[Select] = None,
+        global_filter_callback: Optional[Callable[[Select], Select]] = None,
+        root_model: Optional[type[OvermindBase]] = None,
+    ) -> Tuple[int | None, List[SchemaType] | Sequence[Row[Any]]]:
+        if root_model is None:
+            root_model = self.model
+
+        # Pull info dict from __table_args__ (if present)
+        root_model_info: Optional[dict[str, Any]] = None
+        table_args = getattr(root_model, "__table_args__", None)
+        if table_args:
+            for arg in table_args:
+                if isinstance(arg, dict) and arg.get("info"):
+                    root_model_info = arg["info"]
+
+        # -----------------------------
+        # Ordering
+        # -----------------------------
+        order_by = []
+        for s in search_options.sorting:
+            if hasattr(root_model, s.id):
+                col = getattr(root_model, s.id)
+                order_by.append(
+                    col.desc().nulls_last() if s.desc else col.asc().nulls_last()
+                )
+
+        if not order_by:
+            default_sort = (root_model_info or {}).get("default_sort")
+            if default_sort and hasattr(root_model, default_sort):
+                col = getattr(root_model, default_sort)
+                if (root_model_info or {}).get("default_sort_desc", False):
+                    order_by.append(col.desc())
+                else:
+                    order_by.append(col.asc())
+            else:
+                order_by.append(root_model.pid.desc())
+
+        if query is None:
+            query = select(root_model)
+
+        # -----------------------------
+        # Filtering
+        # -----------------------------
+        if search_options.global_filter not in (None, ""):
+            ast = parse_query(search_options.global_filter)
+            query = compile_query(query=query, ast_root=ast, default_root=root_model)
+
+        if global_filter_callback:
+            query = global_filter_callback(query)
+
+        # Legacy per-column filters only if global_filter is empty
+        if search_options.filters:
+            filters = []
+            for f in search_options.filters:
+                # Handle JSONB path notation (e.g., "rdata.type")
+                if "." in f.id:
+                    parts = f.id.split(".", 1)
+                    base_col_name = parts[0]
+                    json_path = parts[1]
+
+                    if not hasattr(root_model, base_col_name):
+                        continue
+
+                    base_col = getattr(root_model, base_col_name)
+
+                    # Check if the base column is JSONB
+                    try:
+                        base_col_type = base_col.property.columns[0].type
+                    except (AttributeError, IndexError):
+                        continue
+
+                    if isinstance(base_col_type, (UniversalJSON, JSONB)):
+                        # Use JSONB ->> operator for text extraction
+                        # The [] operator uses -> (returns JSONB), but we need ->> (returns text)
+                        # Using op('->>') with literal() to explicitly use the text extraction operator
+                        json_field = base_col.op('->>', return_type=String)(literal(json_path))
+                        if isinstance(f.value, list):
+                            filters.append(json_field.in_(f.value))
+                        else:
+                            filters.append(json_field.ilike(f"%{f.value}%"))
+                        continue
+
+                if not hasattr(root_model, f.id):
+                    continue
+
+                col = getattr(root_model, f.id)
+
+                # This is an ORM InstrumentedAttribute; pull the underlying SA type
+                # NOTE: this assumes it's a ColumnProperty
+                try:
+                    col_type = col.property.columns[0].type
+                except (AttributeError, IndexError):
+                    continue
+
+                if isinstance(col_type, DateTime):
+                    range_filter = _build_datetime_range_filter(col, f.value)
+                    if range_filter is not None:
+                        filters.append(range_filter)
+                elif isinstance(col_type, Enum):
+                    # If the value is a list assume strings and do an in_
+                    if isinstance(f.value, list):
+                        filters.append(cast(col, String).in_(f.value))
+                    # if not list cast to string for less-fragile partial matching aligned with frontend filters
+                    else:
+                        filters.append(cast(col, String).ilike(f"%{f.value}%"))
+                elif isinstance(col_type, String):
+                    if isinstance(f.value, list):
+                        filters.append(col.in_(f.value))
+                    else:
+                        filters.append(col.ilike(f"%{f.value}%"))
+                elif isinstance(col_type, Integer):
+                    filters.append(col == int(f.value))
+                elif isinstance(col_type, Boolean):
+                    filters.append(
+                        col.is_(str(f.value).lower() in ("true", "1", "yes", "enabled", "active"))
+                    )
+                elif isinstance(col_type, UniversalUUID):
+                    # UniversalUUID may be postgres UUID or string-backed (sqlite)
+                    if isinstance(col.type.impl, PG_UUID):
+                        filters.append(col == uuid.UUID(str(f.value)))
+                    else:
+                        filters.append(col == str(f.value))
+
+            if filters:
+                query = query.where(and_(*filters))
+
+        if search_options.limit_by_enabled and hasattr(root_model, "enabled"):
+            query = query.where(getattr(root_model, "enabled").is_(True))
+
+        if order_by:
+            query = query.order_by(*order_by)
+
+        # DISTINCT is only needed when a join can fan a root row into duplicates.
+        # That happens solely when global_filter traverses a to-many relationship
+        # (compile_query adds a JOIN). Ownership filters use IN (subquery) semi-joins
+        # and selectinload runs separate queries, so neither produces duplicates.
+        # Skipping DISTINCT otherwise avoids a full-table sort over every column
+        # (including large JSON blobs) on the common, join-free path.
+        if any(isinstance(f, Join) for f in query.get_final_froms()):
+            query = query.distinct()
+
+        # -----------------------------
+        # Pagination
+        # -----------------------------
+        total_count: Optional[int] = None
+        if search_options.size > -1:
+            self._sql_trace(db=db, query=query)
+            count_stmt = select(func.count()).select_from(query.subquery())
+            total_count = (await db.execute(count_stmt)).scalar_one()
+            query = query.offset(search_options.start).limit(search_options.size)
+
+        # -----------------------------
+        # Execute
+        # -----------------------------
+        self._sql_trace(db=db, query=query)
+        result = await db.execute(query)
+
+        if raw_return:
+            rows = result.all()
+            if total_count is None:
+                total_count = len(rows)
+            return total_count, rows
+
+        objs = result.scalars().all()
+        if total_count is None:
+            total_count = len(objs)
+        return total_count, self._convert(objs)
+
+    # -----------------------------
+    # Create / Update
+    # -----------------------------
+    async def create(
+        self,
+        db: AsyncSession,
+        obj_in: CreateSchemaType,
+        commit: bool = True,
+    ) -> SchemaType:
+        db_obj = self.model(**obj_in.model_dump(mode="python"))
+        db.add(db_obj)
+
+        await db.flush()
+        if commit:
+            await db.commit()
+
+        # If DB sets defaults (server_default, triggers), refresh makes sense
+        await db.refresh(db_obj)
+        return self.schema.model_validate(db_obj, from_attributes=True)
+
+    async def clear_pending(
+        self,
+        db: AsyncSession,
+        pid: uuid.UUID,
+        commit: bool = True,
+    ) -> SchemaType:
+        db_obj = await db.get(self.model, pid)
+        if db_obj is None:
+            raise KeyError(f"{self.model.__name__} not found: {pid}")
+
+        if hasattr(self.model, "pending"):
+            setattr(db_obj, "pending", False)
+
+        await db.flush()
+        if commit:
+            await db.commit()
+
+        await db.refresh(db_obj)
+        return self.schema.model_validate(db_obj, from_attributes=True)
+
+    async def update(
+        self,
+        db: AsyncSession,
+        pid: uuid.UUID,
+        obj_in: Union[UpdateSchemaType, Dict[str, Any]],
+        commit: bool = True,
+        clear_pending: bool = True,
+    ) -> SchemaType:
+        db_obj = await db.get(self.model, pid)
+        if db_obj is None:
+            raise KeyError(f"{self.model.__name__} not found: {pid}")
+
+        if isinstance(obj_in, BaseModel):
+            update_data = obj_in.model_dump(mode="python", exclude_unset=True)
+        else:
+            update_data = dict(obj_in)
+
+        for key, val in update_data.items():
+            if hasattr(db_obj, key):
+                setattr(db_obj, key, val)
+
+        if hasattr(self.model, "pending") and clear_pending:
+            setattr(db_obj, "pending", False)
+
+        await db.flush()
+        if commit:
+            await db.commit()
+
+        await db.refresh(db_obj)
+        return self.schema.model_validate(db_obj, from_attributes=True)
+
+
+    # -----------------------------
+    # Delete
+    # -----------------------------
+    async def delete(
+        self,
+        db: AsyncSession,
+        pid: uuid.UUID,
+        commit: bool = True,
+    ) -> bool:
+        stmt = delete(self.model).where(self.model.pid == pid)
+        result = await db.execute(stmt)
+
+        if commit:
+            await db.commit()
+
+        return (result.rowcount or 0) > 0

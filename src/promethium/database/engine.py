@@ -18,7 +18,7 @@ def camel_to_snake(camel_case_str: str) -> str:
     camel_case_str = camel_case_str.lower()  # Convert to lowercase
     return camel_case_str
 
-class OvermindBase(DeclarativeBase):
+class PromethiumBase(DeclarativeBase):
     """SQLAlchemy Declarative Base for Promethium models."""
 
     @declared_attr.directive

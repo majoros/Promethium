@@ -71,7 +71,7 @@ class CustomSecret:
                 # When a raw string is provided, treat it as the real secret
                 # and apply the default safe representation.
                 return cls(real=v)
-            raise exp.OverMindValueError("CustomSecret must be str or CustomSecret", "Secret")
+            raise exp.PromethiumValueError("CustomSecret must be str or CustomSecret", "Secret")
 
         return core_schema.no_info_plain_validator_function(
             validate,
