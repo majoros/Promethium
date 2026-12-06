@@ -51,7 +51,7 @@ set -euo pipefail
 : "${PROMETHIUM_PASSWORD:=promethium}"
 : "${PROMETHIUM_DB:=promethium}"
 : "${APP_PORT:=8000}"
-: "${APP_MODULE:=main:app}"
+: "${APP_MODULE:=promethium.applications.api:app}"
 
 if [ ! -s "${PGDATA}/PG_VERSION" ]; then
   echo "[init-postgres] Initializing cluster in ${PGDATA}"
