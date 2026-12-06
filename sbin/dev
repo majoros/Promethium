@@ -1,0 +1,58 @@
+#!/bin/bash
+
+ACTION="$1"
+
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+
+# Detect OS and set sudo prefix
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    SUDO=""
+else
+    SUDO="sudo"
+fi
+
+# Port mappings: HOST:CONTAINER
+APP_PORT="8000:8000"
+POSTGRES_PORT="8001:5432"
+
+cd "${SCRIPT_DIR}/../" || exit 1
+
+if [ "$ACTION" = "BUILD" ]; then
+    ${SUDO} docker build -t promethium-dev -f Dockerfile.dev .
+    exit
+fi
+
+if [ "$ACTION" = "FBUILD" ]; then
+    ${SUDO} docker build \
+        --no-cache \
+        --progress=plain \
+        -t promethium-dev \
+        -f Dockerfile.dev \
+        .
+    exit
+fi
+
+if [ "$ACTION" = "RUN" ]; then
+    mkdir -p "./.venv/PGDATA"
+    ${SUDO} docker run \
+        --add-host="host.docker.internal:host-gateway" \
+        --rm \
+        --name promethium \
+        -p ${APP_PORT} \
+        -p ${POSTGRES_PORT} \
+        -v "$PWD":/app:Z \
+        -v "./.venv/PGDATA":/var/lib/postgresql/data:Z \
+        promethium-dev
+    exit
+fi
+
+if [ "$ACTION" = "CLEAN" ]; then
+    if [ -d "./.venv/PGDATA" ]; then
+        ${SUDO} rm -Rf ./.venv/PGDATA
+    fi
+    mkdir -p "./.venv/PGDATA"
+    exit
+fi
+
+echo "The ACTION $ACTION is not valid (BUILD FBUILD RUN CLEAN)."
+exit 2

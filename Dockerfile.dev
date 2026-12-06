@@ -1,0 +1,95 @@
+# syntax=docker/dockerfile:1.7
+#
+# Development image: Postgres and the API in one container, with hot reload.
+#
+#   docker build -f Dockerfile.dev -t promethium-dev .
+#   docker run --rm -p 8000:8000 -p 5432:5432 -v "$PWD":/app promethium-dev
+#
+# Mount the repo at /app so uvicorn reloads on edits. Postgres data lives in
+# /var/lib/postgresql/data; mount a volume there to keep it between runs.
+
+FROM python:3.15-alpine
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    APP_HOME=/app \
+    PYTHONPATH=/app/src \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PGDATA=/var/lib/postgresql/data \
+    PATH="/opt/venv/bin:/usr/libexec/postgresql17:${PATH}"
+
+WORKDIR ${APP_HOME}
+
+RUN apk add --no-cache \
+    bash \
+    build-base \
+    libpq-dev \
+    postgresql17 \
+    postgresql17-client \
+    su-exec \
+    tini
+
+########## Python deps ##########
+RUN pip install --no-cache-dir uv
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project
+
+########## Dev user and Postgres dirs ##########
+RUN adduser -D promethium && \
+    mkdir -p "${PGDATA}" /run/postgresql && \
+    chown -R postgres:postgres "${PGDATA}" /run/postgresql
+
+########## Startup script ##########
+COPY <<'EOF' /usr/local/bin/run-dev
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${PGDATA:?Missing PGDATA}"
+: "${POSTGRES_PORT:=5432}"
+: "${PROMETHIUM_USER:=promethium}"
+: "${PROMETHIUM_PASSWORD:=promethium}"
+: "${PROMETHIUM_DB:=promethium}"
+: "${APP_PORT:=8000}"
+: "${APP_MODULE:=main:app}"
+
+if [ ! -s "${PGDATA}/PG_VERSION" ]; then
+  echo "[init-postgres] Initializing cluster in ${PGDATA}"
+  chown postgres:postgres "${PGDATA}"
+  su-exec postgres initdb -A trust -D "${PGDATA}"
+  echo "host all all 0.0.0.0/0 md5" >> "${PGDATA}/pg_hba.conf"
+  echo "listen_addresses='*'" >> "${PGDATA}/postgresql.conf"
+  echo "port=${POSTGRES_PORT}" >> "${PGDATA}/postgresql.conf"
+fi
+
+echo "[postgres] Starting"
+su-exec postgres pg_ctl -D "${PGDATA}" -l "${PGDATA}/pg_ctl.log" -w start
+
+if ! su-exec postgres psql -p "${POSTGRES_PORT}" -d postgres -tAc \
+    "SELECT 1 FROM pg_roles WHERE rolname='${PROMETHIUM_USER}'" | grep -q 1; then
+  echo "[init-postgres] Creating role ${PROMETHIUM_USER}"
+  su-exec postgres psql -p "${POSTGRES_PORT}" -d postgres -v ON_ERROR_STOP=1 \
+    -c "CREATE ROLE ${PROMETHIUM_USER} LOGIN PASSWORD '${PROMETHIUM_PASSWORD}';"
+fi
+if ! su-exec postgres psql -p "${POSTGRES_PORT}" -d postgres -tAc \
+    "SELECT 1 FROM pg_database WHERE datname='${PROMETHIUM_DB}'" | grep -q 1; then
+  echo "[init-postgres] Creating database ${PROMETHIUM_DB}"
+  su-exec postgres psql -p "${POSTGRES_PORT}" -d postgres -v ON_ERROR_STOP=1 \
+    -c "CREATE DATABASE ${PROMETHIUM_DB} OWNER ${PROMETHIUM_USER};"
+fi
+
+echo "[run-dev] Starting ${APP_MODULE} on port ${APP_PORT}"
+exec su-exec promethium uvicorn "${APP_MODULE}" \
+  --host 0.0.0.0 \
+  --port "${APP_PORT}" \
+  --reload
+EOF
+RUN chmod 755 /usr/local/bin/run-dev
+
+ENV APP_PORT=8000 \
+    POSTGRES_PORT=5432
+
+EXPOSE ${APP_PORT} ${POSTGRES_PORT}
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["run-dev"]
