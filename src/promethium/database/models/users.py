@@ -15,7 +15,6 @@ class Users(HasPid, HasEnabled, HasTimestamps, PromethiumBase):
     """Application users: admins, dispatchers and drivers."""
 
     email: Mapped[str] = mapped_column(String, nullable=False, info={"searchable": True})
-    hashed_password: Mapped[str] = mapped_column(String, nullable=False, info={"searchable": False})
     first_name: Mapped[str] = mapped_column(String, nullable=False, info={"searchable": True})
     last_name: Mapped[str] = mapped_column(String, nullable=False, info={"searchable": True})
     phone: Mapped[str | None] = mapped_column(String, nullable=True, info={"searchable": True})
