@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import local_dev_data as ldd
 from ... import schemas as s
+from ...managers.invoices import InvoiceFactory
 from ...managers import (
     CustomerManager,
     DeliveryOrderManager,
@@ -119,12 +120,15 @@ async def seed_delivery_orders(
         order = await om.complete(order.pid, delivered_gallons=Decimal(row["delivered_gallons"]))
         counts["invoices"] += 1
 
-        invoice = await im.get_by_order(order.pid)
         for payment_row in row.get("payments", []):
+            invoice = await im.get_by_order(order.pid)
+            amount = (
+                Decimal(payment_row["amount"]) if "amount" in payment_row else InvoiceFactory.balance_due(invoice)
+            )
             await pm.create(
                 s.PaymentCreate(
                     invoice_pid=invoice.pid,
-                    amount=Decimal(payment_row["amount"]),
+                    amount=amount,
                     method=s.PaymentMethods(payment_row["method"]),
                     reference=payment_row.get("reference"),
                 ),

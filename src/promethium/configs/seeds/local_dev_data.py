@@ -214,6 +214,7 @@ customers = [
 
 POSTED_PRICE_PER_GALLON = "4.389"
 
+# A payment row without an amount pays the invoice balance in full.
 delivery_orders = [
     {
         "customer": "john.baker@example.com",
@@ -241,7 +242,7 @@ delivery_orders = [
         "state": "DELIVERED",
         "delivered_gallons": "612.00",
         "payments": [
-            {"amount": "2355.59", "method": "ACH", "reference": "ACH-77812"},
+            {"method": "ACH", "reference": "ACH-77812"},
         ],
     },
     {
