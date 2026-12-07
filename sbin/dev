@@ -46,6 +46,13 @@ if [ "$ACTION" = "RUN" ]; then
     exit
 fi
 
+# Reset and reseed the database inside the running container.
+if [ "$ACTION" = "SEED" ]; then
+    ${SUDO} docker exec promethium \
+        su-exec promethium python -m promethium.commands.dev_seed_it
+    exit
+fi
+
 if [ "$ACTION" = "CLEAN" ]; then
     if [ -d "./.venv/PGDATA" ]; then
         ${SUDO} rm -Rf ./.venv/PGDATA
@@ -54,5 +61,5 @@ if [ "$ACTION" = "CLEAN" ]; then
     exit
 fi
 
-echo "The ACTION $ACTION is not valid (BUILD FBUILD RUN CLEAN)."
+echo "The ACTION $ACTION is not valid (BUILD FBUILD RUN SEED CLEAN)."
 exit 2

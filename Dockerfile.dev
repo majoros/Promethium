@@ -7,6 +7,8 @@
 #
 # Mount the repo at /app so uvicorn reloads on edits. Postgres data lives in
 # /var/lib/postgresql/data; mount a volume there to keep it between runs.
+# A new database is seeded with sample data on first start. Set
+# PROMETHIUM_SEED=always to reset and reseed on every start.
 
 FROM python:3.15-alpine
 
@@ -52,6 +54,7 @@ set -euo pipefail
 : "${PROMETHIUM_DB:=promethium}"
 : "${APP_PORT:=8000}"
 : "${APP_MODULE:=promethium.applications.api:app}"
+: "${PROMETHIUM_SEED:=}"
 
 if [ ! -s "${PGDATA}/PG_VERSION" ]; then
   echo "[init-postgres] Initializing cluster in ${PGDATA}"
@@ -76,6 +79,15 @@ if ! su-exec postgres psql -p "${POSTGRES_PORT}" -d postgres -tAc \
   echo "[init-postgres] Creating database ${PROMETHIUM_DB}"
   su-exec postgres psql -p "${POSTGRES_PORT}" -d postgres -v ON_ERROR_STOP=1 \
     -c "CREATE DATABASE ${PROMETHIUM_DB} OWNER ${PROMETHIUM_USER};"
+fi
+
+# Seed when the database has no tables yet (first start), or on every start
+# when PROMETHIUM_SEED=always.
+TABLE_COUNT=$(su-exec postgres psql -p "${POSTGRES_PORT}" -d "${PROMETHIUM_DB}" -tAc \
+    "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")
+if [ "${TABLE_COUNT}" = "0" ] || [ "${PROMETHIUM_SEED}" = "always" ]; then
+  echo "[seed] Loading sample data into ${PROMETHIUM_DB}"
+  su-exec promethium python -m promethium.commands.dev_seed_it
 fi
 
 echo "[run-dev] Starting ${APP_MODULE} on port ${APP_PORT}"
