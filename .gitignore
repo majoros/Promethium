@@ -1,5 +1,6 @@
 
 
+.idea
 .venv
 sbin/md2pdf
 docs/*pdf

@@ -9,6 +9,7 @@ from promethium.routes.customers import customers_router
 from promethium.routes.delivery_orders import delivery_orders_router
 from promethium.routes.invoices import invoices_router
 from promethium.routes.payments import payments_router
+from promethium.routes.reports import reports_router
 from promethium.routes.tanks import tanks_router
 from promethium.routes.trucks import trucks_router
 from promethium.routes.users import users_router
@@ -44,6 +45,7 @@ app.include_router(trucks_router)
 app.include_router(delivery_orders_router)
 app.include_router(invoices_router)
 app.include_router(payments_router)
+app.include_router(reports_router)
 
 
 @app.get("/api/v1/health", tags=["System"], summary="Health check")

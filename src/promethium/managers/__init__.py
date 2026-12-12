@@ -6,3 +6,4 @@ from .trucks import TruckManager
 from .delivery_orders import DeliveryOrderManager
 from .invoices import InvoiceManager
 from .payments import PaymentManager
+from .reports import ReportManager

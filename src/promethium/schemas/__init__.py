@@ -6,3 +6,4 @@ from .customers import *
 from .delivery_orders import *
 from .payments import *
 from .invoices import *
+from .reports import *
