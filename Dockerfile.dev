@@ -3,7 +3,8 @@
 # Development image: Postgres and the API in one container, with hot reload.
 #
 #   docker build -f Dockerfile.dev -t promethium-dev .
-#   docker run --rm -p 8000:8000 -p 5432:5432 -v "$PWD":/app promethium-dev
+#   docker run --rm -p 7230:8000 -p 7231:5432 -v "$PWD":/app promethium-dev
+#   (or ./sbin/dev RUN, which uses those host ports)
 #
 # Mount the repo at /app so uvicorn reloads on edits. Postgres data lives in
 # /var/lib/postgresql/data; mount a volume there to keep it between runs.

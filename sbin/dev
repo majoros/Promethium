@@ -11,9 +11,9 @@ else
     SUDO="sudo"
 fi
 
-# Port mappings: HOST:CONTAINER
-APP_PORT="8000:8000"
-POSTGRES_PORT="8001:5432"
+# Port mappings: HOST:CONTAINER (dev ports for Promethium start at 7230; Promethium-UI uses 7232-7233)
+APP_PORT="7230:8000"
+POSTGRES_PORT="7231:5432"
 
 cd "${SCRIPT_DIR}/../" || exit 1
 
