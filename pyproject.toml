@@ -14,3 +14,21 @@ dependencies = [
     "sqlalchemy>=2.1.10",
     "uvicorn>=0.55.0",
 ]
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+addopts = "-p no:cacheprovider"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+filterwarnings = [
+    "ignore:Dialect sqlite.*does \\*not\\* support Decimal objects natively:sqlalchemy.exc.SAWarning",
+]

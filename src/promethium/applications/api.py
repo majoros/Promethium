@@ -33,6 +33,7 @@ app = FastAPI(
     summary=summary,
     version="0.1.0",
     lifespan=lifespan,
+    docs_url="/api/v1/docs",
     debug=cfg.env.DEBUG,
 )
 
