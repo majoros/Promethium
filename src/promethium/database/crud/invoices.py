@@ -17,6 +17,8 @@ CLOSED_STATUSES = (s.InvoiceStatuses.PAID, s.InvoiceStatuses.VOID)
 class CRUDInvoices(
     CRUDBase[s.Invoice, s.InvoiceDBCreate, s.InvoiceUpdate, s.InvoiceSearchOptions]
 ):
+    global_search_columns = ("invoice_number", "notes")
+
     async def get_by_invoice_number(self, db: AsyncSession, invoice_number: str) -> Optional[s.Invoice]:
         """Get an invoice by its human-readable number."""
         stmt = select(self.model).where(self.model.invoice_number == invoice_number)

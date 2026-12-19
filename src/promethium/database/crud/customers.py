@@ -13,6 +13,10 @@ from ... import schemas as s
 class CRUDCustomers(
     CRUDBase[s.Customer, s.CustomerCreate, s.CustomerUpdate, s.CustomerSearchOptions]
 ):
+    global_search_columns = (
+        "first_name", "last_name", "business_name", "email", "phone", "town", "street_address",
+    )
+
     async def get_by_email(self, db: AsyncSession, email: str) -> Optional[s.Customer]:
         """Get a customer by contact email."""
         stmt = select(self.model).where(self.model.email == email)

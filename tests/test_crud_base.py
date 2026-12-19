@@ -196,3 +196,76 @@ class TestSearch:
     async def test_raw_return_gives_rows(self, db, people):
         total, rows = await c.users.basic_search(db, s.UserSearchOptions(size=2), raw_return=True)
         assert total == 4 and len(rows) == 2
+
+
+class TestGlobalFilter:
+    @pytest.fixture
+    async def people(self, build):
+        admin = await build.user(s.UserRoles.ADMIN, first_name="Alice", last_name="Anders", email="alice@x.com")
+        dispatcher = await build.user(s.UserRoles.DISPATCHER, first_name="Dana", last_name="Dixon", email="dana@x.com")
+        driver = await build.driver(first_name="Mike", last_name="Morgan", email="mike@x.com", hire_date=date(2019, 3, 11))
+        retired = await build.driver(first_name="Zed", last_name="Zimmer", email="zed@x.com", enabled=False,
+                                     hire_date=date(2010, 1, 1))
+        return admin, dispatcher, driver, retired
+
+    async def test_match_on_any_searchable_column(self, db, people):
+        total, rows = await c.users.basic_search(db, s.UserSearchOptions(globalFilter="mor"))
+        assert total == 1 and rows[0].last_name == "Morgan"
+        total, rows = await c.users.basic_search(db, s.UserSearchOptions(globalFilter="zed@x"))
+        assert total == 1 and rows[0].first_name == "Zed"
+        total, _ = await c.users.basic_search(db, s.UserSearchOptions(globalFilter="x.com"))
+        assert total == 4
+
+    async def test_no_match_returns_empty(self, db, people):
+        total, rows = await c.users.basic_search(db, s.UserSearchOptions(globalFilter="nobody-here"))
+        assert total == 0 and rows == []
+
+    async def test_case_insensitive(self, db, people):
+        total_upper, rows_upper = await c.users.basic_search(db, s.UserSearchOptions(globalFilter="MORGAN"))
+        total_lower, rows_lower = await c.users.basic_search(db, s.UserSearchOptions(globalFilter="morgan"))
+        assert total_upper == 1 and total_lower == 1
+        assert rows_upper[0].pid == rows_lower[0].pid
+
+    async def test_blank_global_filter_is_ignored(self, db, people):
+        for term in ("", "   ", None):
+            total, _ = await c.users.basic_search(db, s.UserSearchOptions(globalFilter=term))
+            assert total == 4
+
+    async def test_combines_with_column_filters_using_and(self, db, people):
+        total, rows = await c.users.basic_search(
+            db,
+            s.UserSearchOptions(globalFilter="x.com", filters=[{"id": "role", "value": "DRIVER"}]),
+        )
+        assert total == 2 and {u.role for u in rows} == {s.UserRoles.DRIVER}
+        total, _ = await c.users.basic_search(
+            db,
+            s.UserSearchOptions(globalFilter="mor", filters=[{"id": "enabled", "value": False}]),
+        )
+        assert total == 0
+
+    async def test_total_reflects_filtered_count_with_pagination(self, db, people):
+        total, rows = await c.users.basic_search(db, s.UserSearchOptions(globalFilter="x.com", start=0, size=1))
+        assert total == 4 and len(rows) == 1
+
+    async def test_other_models_use_their_own_columns(self, db, build):
+        await build.customer(last_name="Hartwell", town="Millbrook")
+        await build.customer(customer_type=s.CustomerTypes.COMMERCIAL, business_name="Acme Fuel",
+                             last_name="Smith", town="Dover")
+        total, rows = await c.customers.basic_search(db, s.CustomerSearchOptions(globalFilter="acme"))
+        assert total == 1 and rows[0].business_name == "Acme Fuel"
+        total, _ = await c.customers.basic_search(db, s.CustomerSearchOptions(globalFilter="dover"))
+        assert total == 1
+        total, _ = await c.customers.basic_search(db, s.CustomerSearchOptions(globalFilter="hart"))
+        assert total == 1
+
+        await build.truck(make="International")
+        await build.truck(make="Kenworth")
+        total, _ = await c.trucks.basic_search(db, s.TruckSearchOptions(globalFilter="kenw"))
+        assert total == 1
+
+    async def test_model_without_search_columns_ignores_global_filter(self, db, people):
+        class Plain(c.CRUDBase):
+            """CRUD with no searchable columns declared."""
+
+        total, _ = await Plain(c.users.model, s.User).basic_search(db, s.UserSearchOptions(globalFilter="mor"))
+        assert total == 4

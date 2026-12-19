@@ -15,6 +15,8 @@ from ... import schemas as s
 class CRUDDeliveryOrders(
     CRUDBase[s.DeliveryOrder, s.DeliveryOrderDBCreate, s.DeliveryOrderUpdate, s.DeliveryOrderSearchOptions]
 ):
+    global_search_columns = ("order_number", "delivery_notes")
+
     async def get_by_order_number(self, db: AsyncSession, order_number: str) -> Optional[s.DeliveryOrder]:
         """Get an order by its human-readable number."""
         stmt = select(self.model).where(self.model.order_number == order_number)

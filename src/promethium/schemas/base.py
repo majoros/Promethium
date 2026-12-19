@@ -304,7 +304,7 @@ class SearchOptions(BaseModel):
         serialization_alias="globalFilter",
         default=None,
         title="Global Filter",
-        description="Text for global search.",
+        description="Case-insensitive substring matched against the object's searchable text columns (OR), combined with filters (AND). Blank is ignored.",
     )
 
     limit_by_enabled: Optional[bool] = Field(

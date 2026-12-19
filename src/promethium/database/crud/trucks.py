@@ -13,6 +13,8 @@ from ... import schemas as s
 class CRUDTrucks(
     CRUDBase[s.Truck, s.TruckCreate, s.TruckUpdate, s.TruckSearchOptions]
 ):
+    global_search_columns = ("truck_number", "license_plate", "make", "model")
+
     async def get_by_truck_number(self, db: AsyncSession, truck_number: str) -> Optional[s.Truck]:
         """Get a truck by its fleet number."""
         stmt = select(self.model).where(self.model.truck_number == truck_number)

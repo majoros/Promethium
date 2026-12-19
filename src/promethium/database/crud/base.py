@@ -31,6 +31,7 @@ from sqlalchemy import (
     delete,
     func,
     literal,
+    or_,
     select,
 )
 from sqlalchemy.engine import Row
@@ -87,6 +88,11 @@ SchemaType = TypeVar("SchemaType", bound=BaseModel)
 class CRUDBase(
     Generic[SchemaType, CreateSchemaType, UpdateSchemaType, FilterSchemaType]
 ):
+    # Column names a non-empty ``SearchOptions.global_filter`` matches against
+    # with a case-insensitive substring OR. Subclasses list their human-readable
+    # text columns; an empty tuple leaves the global filter unapplied.
+    global_search_columns: tuple[str, ...] = ()
+
     def __init__(self, model: type[ModelType], schema: type[SchemaType]):
         self.model = model
         self.schema = schema
@@ -172,6 +178,21 @@ class CRUDBase(
     # -----------------------------
     # Search
     # -----------------------------
+    def _global_filter_clause(self, root_model: type[PromethiumBase], raw: str | None):
+        """OR of ILIKE matches over ``global_search_columns`` for a non-blank term, else None."""
+        term = (raw or "").strip()
+        if not term:
+            return None
+        columns = [
+            getattr(root_model, name)
+            for name in self.global_search_columns
+            if hasattr(root_model, name)
+        ]
+        if not columns:
+            return None
+        pattern = f"%{term}%"
+        return or_(*[col.ilike(pattern) for col in columns])
+
     async def basic_search(
         self,
         db: AsyncSession,
@@ -224,7 +245,7 @@ class CRUDBase(
         if global_filter_callback:
             query = global_filter_callback(query)
 
-        # Legacy per-column filters only if global_filter is empty
+        # Per-column filters, AND-ed together
         if search_options.filters:
             filters = []
             for f in search_options.filters:
@@ -302,6 +323,10 @@ class CRUDBase(
 
             if filters:
                 query = query.where(and_(*filters))
+
+        global_clause = self._global_filter_clause(root_model, search_options.global_filter)
+        if global_clause is not None:
+            query = query.where(global_clause)
 
         if search_options.limit_by_enabled and hasattr(root_model, "enabled"):
             query = query.where(getattr(root_model, "enabled").is_(True))

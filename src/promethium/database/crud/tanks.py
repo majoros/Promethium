@@ -14,6 +14,8 @@ from ... import schemas as s
 class CRUDTanks(
     CRUDBase[s.Tank, s.TankCreate, s.TankUpdate, s.TankSearchOptions]
 ):
+    global_search_columns = ("label", "town", "street_address", "postal_code")
+
     async def get_by_customer(
         self, db: AsyncSession, customer_pid: uuid.UUID, enabled_only: bool = True
     ) -> List[s.Tank]:

@@ -15,6 +15,8 @@ from ... import schemas as s
 class CRUDPayments(
     CRUDBase[s.Payment, s.PaymentDBCreate, s.PaymentUpdate, s.PaymentSearchOptions]
 ):
+    global_search_columns = ("reference", "notes")
+
     async def get_by_invoice(self, db: AsyncSession, invoice_pid: uuid.UUID) -> List[s.Payment]:
         """Get all payments applied to an invoice, oldest first."""
         stmt = (

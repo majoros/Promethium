@@ -13,6 +13,8 @@ from ... import schemas as s
 class CRUDUsers(
     CRUDBase[s.User, s.UserDBCreate, s.UserUpdate, s.UserSearchOptions]
 ):
+    global_search_columns = ("first_name", "last_name", "email", "phone", "license_number")
+
     async def get_by_email(self, db: AsyncSession, email: str) -> Optional[s.User]:
         """Get a user by login email."""
         stmt = select(self.model).where(self.model.email == email)
