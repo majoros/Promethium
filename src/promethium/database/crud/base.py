@@ -93,6 +93,14 @@ class CRUDBase(
     # text columns; an empty tuple leaves the global filter unapplied.
     global_search_columns: tuple[str, ...] = ()
 
+    # Columns that must never be filtered or sorted through the search API
+    # (secrets would leak through substring and ordering oracles).
+    unsearchable_columns: tuple[str, ...] = ()
+
+    # Name of the column holding the owning user's pid; basic_search filters on it
+    # when search_options.limit_by_user is set.
+    owner_column: Optional[str] = None
+
     def __init__(self, model: type[ModelType], schema: type[SchemaType]):
         self.model = model
         self.schema = schema
@@ -201,6 +209,7 @@ class CRUDBase(
         query: Optional[Select] = None,
         global_filter_callback: Optional[Callable[[Select], Select]] = None,
         root_model: Optional[type[PromethiumBase]] = None,
+        user_pid: Optional[uuid.UUID] = None,
     ) -> Tuple[int | None, List[SchemaType] | Sequence[Row[Any]]]:
         if root_model is None:
             root_model = self.model
@@ -218,7 +227,7 @@ class CRUDBase(
         # -----------------------------
         order_by = []
         for s in search_options.sorting:
-            if hasattr(root_model, s.id):
+            if s.id not in self.unsearchable_columns and hasattr(root_model, s.id):
                 col = getattr(root_model, s.id)
                 order_by.append(
                     col.desc().nulls_last() if s.desc else col.asc().nulls_last()
@@ -249,6 +258,8 @@ class CRUDBase(
         if search_options.filters:
             filters = []
             for f in search_options.filters:
+                if f.id.split(".", 1)[0] in self.unsearchable_columns:
+                    continue
                 # Handle JSONB path notation (e.g., "rdata.type")
                 if "." in f.id:
                     parts = f.id.split(".", 1)
@@ -330,6 +341,14 @@ class CRUDBase(
 
         if search_options.limit_by_enabled and hasattr(root_model, "enabled"):
             query = query.where(getattr(root_model, "enabled").is_(True))
+
+        if (
+            search_options.limit_by_user
+            and user_pid is not None
+            and self.owner_column
+            and hasattr(root_model, self.owner_column)
+        ):
+            query = query.where(getattr(root_model, self.owner_column) == user_pid)
 
         if order_by:
             query = query.order_by(*order_by)

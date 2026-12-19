@@ -16,6 +16,7 @@ class CRUDDeliveryOrders(
     CRUDBase[s.DeliveryOrder, s.DeliveryOrderDBCreate, s.DeliveryOrderUpdate, s.DeliveryOrderSearchOptions]
 ):
     global_search_columns = ("order_number", "delivery_notes")
+    owner_column = "driver_pid"
 
     async def get_by_order_number(self, db: AsyncSession, order_number: str) -> Optional[s.DeliveryOrder]:
         """Get an order by its human-readable number."""

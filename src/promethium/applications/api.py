@@ -5,6 +5,7 @@ from loguru import logger
 
 from promethium import cfg
 from promethium.exceptions import register_common_handlers
+from promethium.routes.auth import auth_router
 from promethium.routes.customers import customers_router
 from promethium.routes.delivery_orders import delivery_orders_router
 from promethium.routes.invoices import invoices_router
@@ -39,6 +40,7 @@ app = FastAPI(
 
 register_common_handlers(app)
 
+app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(customers_router)
 app.include_router(tanks_router)

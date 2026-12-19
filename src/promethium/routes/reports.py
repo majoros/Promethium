@@ -4,11 +4,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..auth import require
 from ..database.engine import get_db
 from ..managers import ReportManager
 from .. import schemas as s
 
-reports_router = APIRouter(tags=["Reports"])
+reports_router = APIRouter(tags=["Reports"], dependencies=[Depends(require("can_view_reports"))])
 
 
 @reports_router.get(

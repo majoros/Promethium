@@ -50,5 +50,7 @@ class BaseManager(
     async def delete(self, pid: UUID) -> bool:
         return await self.model.delete(self.db, pid=pid)
 
-    async def search(self, search_options) -> tuple[int, List[ReturnSchemaType]]:
-        return await self.model.basic_search(db=self.db, search_options=search_options)
+    async def search(
+        self, search_options, user_pid: Optional[UUID] = None
+    ) -> tuple[int, List[ReturnSchemaType]]:
+        return await self.model.basic_search(db=self.db, search_options=search_options, user_pid=user_pid)

@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError, NoResultFound, OperationalError, SQLAlchemyError
 from starlette.requests import Request
 
-from promethium import exceptions as exp
+from promethium import cfg, exceptions as exp
 
 
 def integrity_error(message: str = "", pgcode: str | None = None) -> IntegrityError:
@@ -185,12 +185,20 @@ class TestErrorResponses:
         ]
         assert body["debug"] is None
 
-    async def test_handler_includes_cause_as_debug(self):
+    async def test_handler_includes_cause_as_debug(self, monkeypatch):
+        monkeypatch.setattr(cfg.env, "DEBUG", True)
         err = exp.PromethiumNotFoundError("gone", "Tank")
         err.__cause__ = NoResultFound("no row")
         response = await exp.promethium_error_handler(make_request(), err)
         assert response.status_code == 404
         assert json.loads(response.body)["debug"] == "no row"
+
+    async def test_handler_hides_cause_without_debug(self, monkeypatch):
+        monkeypatch.setattr(cfg.env, "DEBUG", False)
+        err = exp.PromethiumNotFoundError("gone", "Tank")
+        err.__cause__ = NoResultFound("no row")
+        response = await exp.promethium_error_handler(make_request(), err)
+        assert json.loads(response.body)["debug"] is None
 
     async def test_request_validation_handler_flattens_locations(self):
         from fastapi.exceptions import RequestValidationError

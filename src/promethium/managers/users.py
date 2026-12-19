@@ -1,12 +1,15 @@
+from datetime import UTC, datetime
 from typing import List, Optional, Type
 from uuid import UUID
 
+from loguru import logger
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .base import BaseManager, ModelManager
 from .. import schemas as s, exceptions as exp
 from ..database import crud as c
+from ..security import INVALID_LOGIN, hash_password_async, verify_password_async
 
 DRIVER_ONLY_FIELDS = ("license_number", "license_expires_on", "hire_date")
 
@@ -158,8 +161,9 @@ class UserFactory(
         self._check_role_fields(data.role, data.license_number, data.license_expires_on, data.hire_date)
 
         db_data = s.UserDBCreate(
-            **data.model_dump(exclude={"email"}),
+            **data.model_dump(exclude={"email", "password"}),
             email=email,
+            password_hash=await hash_password_async(data.password) if data.password else None,
         )
         return await super().create(db_data)
 
@@ -167,6 +171,7 @@ class UserFactory(
     async def update(self, pid: UUID, data: s.UserUpdate) -> s.User:
         existing = await self.get_by_pid(pid)
         changes = data.model_dump(exclude_unset=True)
+        password = changes.pop("password", None)
 
         if "email" in changes and changes["email"] is not None:
             changes["email"] = changes["email"].lower()
@@ -180,7 +185,37 @@ class UserFactory(
         self._check_role_fields(
             s.UserRoles(merged["role"]), merged["license_number"], merged["license_expires_on"], merged["hire_date"]
         )
-        return await super().update(pid, s.UserUpdate(**changes))
+        if password:
+            changes["password_hash"] = await hash_password_async(password)
+        # A dict, because UserUpdate has no password_hash field.
+        return await super().update(pid, changes)
+
+    @err
+    async def authenticate(self, email: str, password: str) -> s.User:
+        """
+        Verify a login. Unknown email, wrong password and disabled account all
+        raise the same error so a caller can not tell which one it was.
+        """
+        creds = await c.users.get_credentials_by_email(db=self.db, email=email.lower())
+        # Always verify, even without a user, so every failure takes the same time.
+        ok = await verify_password_async(password, creds.password_hash if creds else None)
+        if creds is None or not ok or not creds.enabled:
+            logger.debug("Rejected login attempt")
+            raise exp.PromethiumAuthError(INVALID_LOGIN, self.object_name)
+        return await c.users.update(
+            self.db, pid=creds.pid, obj_in={"last_login_at": datetime.now(UTC)}
+        )
+
+    @err
+    async def change_password(self, pid: UUID, current_password: str, new_password: str) -> bool:
+        creds = await c.users.get_credentials_by_pid(db=self.db, pid=pid)
+        if creds is None:
+            raise exp.PromethiumNotFoundError("The requested User was not found.", self.object_name)
+        if not await verify_password_async(current_password, creds.password_hash):
+            # 400, not 401: the session is fine, so the frontend must not sign the user out.
+            raise exp.PromethiumInvalidError("Current password is incorrect.", self.object_name)
+        await c.users.update(self.db, pid=pid, obj_in={"password_hash": await hash_password_async(new_password)})
+        return True
 
     @err
     async def delete(self, pid: UUID) -> bool:

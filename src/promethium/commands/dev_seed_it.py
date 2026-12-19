@@ -17,7 +17,7 @@ from loguru import logger
 from sqlalchemy import text
 
 from promethium import cfg
-from promethium.configs.seeds import seed_it
+from promethium.configs.seeds import local_dev_data as ldd, seed_it
 from promethium.constants import EnvironmentTypes as et
 from promethium.database import models  # noqa: F401  registers every table on the metadata
 from promethium.database.engine import SessionLocal, engine
@@ -67,6 +67,16 @@ async def init_models() -> None:
 
     await engine.dispose()
     logger.info(f"Database seeding completed in {time.time() - start:.1f}s")
+    log_dev_logins()
+
+
+def log_dev_logins() -> None:
+    # Dev-only output: the seeded accounts share a development password.
+    first_by_role: dict[str, str] = {}
+    for row in ldd.users:
+        first_by_role.setdefault(row["role"], row["email"])
+    for role, email in first_by_role.items():
+        logger.info(f"Dev login ({role}): {email} / {ldd.DEV_PASSWORD}")
 
 
 def main() -> int:

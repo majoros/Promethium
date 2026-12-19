@@ -4,11 +4,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..auth import current_user, forbid_unless, require
 from ..database.engine import get_db
 from ..managers import UserManager
+from ..managers.users import policy_for
 from .. import schemas as s
 
-users_router = APIRouter(tags=["Users"])
+users_router = APIRouter(tags=["Users"], dependencies=[Depends(current_user)])
 
 
 @users_router.get(
@@ -17,7 +19,10 @@ users_router = APIRouter(tags=["Users"])
     summary="Get user",
     description="Retrieve a user by its PID",
 )
-async def get_user(request: Request, pid: UUID, db: AsyncSession = Depends(get_db)):
+async def get_user(
+    request: Request, pid: UUID, user: s.User = Depends(current_user), db: AsyncSession = Depends(get_db)
+):
+    forbid_unless(policy_for(user).can_manage_users() or pid == user.pid)
     um = UserManager(db)
     ret = await um.get_by_pid(pid)
     return s.PromethiumResponse[Optional[s.User]](data=ret)
@@ -29,7 +34,10 @@ async def get_user(request: Request, pid: UUID, db: AsyncSession = Depends(get_d
     summary="Get user by email",
     description="Retrieve a user by login email",
 )
-async def get_user_by_email(request: Request, email: str, db: AsyncSession = Depends(get_db)):
+async def get_user_by_email(
+    request: Request, email: str, user: s.User = Depends(current_user), db: AsyncSession = Depends(get_db)
+):
+    forbid_unless(policy_for(user).can_manage_users() or email.lower() == user.email)
     um = UserManager(db)
     ret = await um.get_by_email(email)
     return s.PromethiumResponse[Optional[s.User]](data=ret)
@@ -40,6 +48,7 @@ async def get_user_by_email(request: Request, email: str, db: AsyncSession = Dep
     response_model=s.PromethiumResponse[List[s.User]],
     summary="List users",
     description="Search and list users with optional filters",
+    dependencies=[Depends(require("can_manage_users"))],
 )
 async def get_users(
     request: Request,
@@ -68,6 +77,7 @@ async def get_drivers(request: Request, enabled_only: bool = True, db: AsyncSess
     response_model=s.PromethiumResponse[s.User],
     summary="Create user",
     description="Create a new user",
+    dependencies=[Depends(require("can_manage_users"))],
 )
 async def create_user(request: Request, user_data: s.UserCreate, db: AsyncSession = Depends(get_db)):
     um = UserManager(db)
@@ -80,6 +90,7 @@ async def create_user(request: Request, user_data: s.UserCreate, db: AsyncSessio
     response_model=s.PromethiumResponse[s.User],
     summary="Update user",
     description="Update an existing user by PID",
+    dependencies=[Depends(require("can_manage_users"))],
 )
 async def update_user(
     request: Request, pid: UUID, user_data: s.UserUpdate, db: AsyncSession = Depends(get_db)
@@ -96,6 +107,7 @@ async def update_user(
     response_model=s.PromethiumResponse[bool],
     summary="Delete user",
     description="Delete a user by PID",
+    dependencies=[Depends(require("can_manage_users"))],
 )
 async def delete_user(request: Request, pid: UUID, db: AsyncSession = Depends(get_db)):
     um = UserManager(db)

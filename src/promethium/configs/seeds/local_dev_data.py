@@ -2,6 +2,9 @@
 seed data
 """
 
+# Development-only password shared by every seeded user. Never use it outside DEV.
+DEV_PASSWORD = "Promethium!dev1"
+
 users = [
     {
         "email": "admin@promethium.local",

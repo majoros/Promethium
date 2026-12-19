@@ -11,6 +11,7 @@ from .base import BaseManager, ModelManager
 from .customers import CustomerFactory
 from .invoices import InvoiceFactory, InvoiceManager
 from .trucks import TruckFactory
+from .users import policy_for
 from .. import schemas as s, exceptions as exp
 from ..database import crud as c
 
@@ -409,8 +410,13 @@ class DeliveryOrderFactory(
         return await super().delete(pid)
 
     @err
-    async def search(self, search_options: s.DeliveryOrderSearchOptions) -> tuple[int, List[s.DeliveryOrder]]:
-        return await super().search(search_options)
+    async def search(
+        self, search_options: s.DeliveryOrderSearchOptions, user: Optional[s.User] = None
+    ) -> tuple[int, List[s.DeliveryOrder]]:
+        # Drivers only ever see the orders assigned to them
+        if user is not None and not policy_for(user).can_dispatch_orders():
+            search_options.limit_by_user = True
+        return await super().search(search_options, user_pid=user.pid if user else None)
 
 
 # Factory function is capital to mimic a class

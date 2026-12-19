@@ -5,11 +5,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..auth import require
 from ..database.engine import get_db
 from ..managers import TankManager
 from .. import schemas as s
 
-tanks_router = APIRouter(tags=["Tanks"])
+tanks_router = APIRouter(tags=["Tanks"], dependencies=[Depends(require("can_manage_customers"))])
 
 
 @tanks_router.get(

@@ -4,11 +4,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..auth import require
 from ..database.engine import get_db
 from ..managers import TruckManager
 from .. import schemas as s
 
-trucks_router = APIRouter(tags=["Trucks"])
+trucks_router = APIRouter(tags=["Trucks"], dependencies=[Depends(require("can_manage_trucks"))])
 
 
 @trucks_router.get(

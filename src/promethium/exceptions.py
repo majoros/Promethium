@@ -202,7 +202,7 @@ def error_handler_factory(
                 try:
                     bound = inspect.signature(func).bind(*args, **kwargs)
                     bound.apply_defaults()
-                    ctx = {k: v for k, v in bound.arguments.items() if k not in ("self", "cls")}
+                    ctx = {k: v for k, v in bound.arguments.items() if k not in ("self", "cls") and "password" not in k}
                 except Exception as bind_err:
                     logger.warning(f"Failed to bind function arguments for context: {bind_err}")
                     ctx = {}
@@ -269,7 +269,11 @@ async def promethium_error_handler(request: Request, exc: PromethiumError) -> JS
         type(exc).__name__, request.method, request.url.path, str(exc), exc.__cause__,
     )
     object_name = getattr(exc, "object_name", None) or "unknown"
-    debug = str(exc.__cause__) if exc.__cause__ else None
+    # Lazy import: configs/utils.py and schemas/base.py import this module.
+    from . import cfg
+
+    # The cause can carry SQL parameters (password hashes), so only debug mode exposes it.
+    debug = str(exc.__cause__) if exc.__cause__ and cfg.env.DEBUG else None
     return JSONResponse(
         status_code=status_code,
         content=_error_body(
@@ -313,6 +317,9 @@ def register_common_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def catch_all_exception_handler(request: Request, exc: Exception):
         """Catch-all so the API always answers with JSON and never a bare traceback."""
+        # Lazy import: configs/utils.py and schemas/base.py import this module.
+        from . import cfg
+
         logger.opt(exception=exc).critical("Unhandled exception in API: {}: {}", type(exc).__name__, str(exc))
         return JSONResponse(
             status_code=500,
@@ -320,6 +327,6 @@ def register_common_handlers(app: FastAPI) -> None:
                 500,
                 "An unexpected internal error occurred.",
                 [{"field": "unknown", "label": "Error", "message": "An unexpected error occurred"}],
-                debug=f"{type(exc).__name__}: {exc}",
+                debug=f"{type(exc).__name__}: {exc}" if cfg.env.DEBUG else None,
             ),
         )

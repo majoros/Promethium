@@ -10,12 +10,14 @@ from typing import Optional
 
 import pytest
 import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from promethium import schemas as s
+from promethium.applications.api import app
 from promethium.database import models  # noqa: F401  registers every table on the metadata
-from promethium.database.engine import PromethiumBase
+from promethium.database.engine import PromethiumBase, get_db
 from promethium.managers import (
     CustomerManager,
     DeliveryOrderManager,
@@ -184,3 +186,16 @@ class Builders:
 @pytest_asyncio.fixture
 async def build(db) -> Builders:
     return Builders(db)
+
+
+@pytest_asyncio.fixture
+async def client(db):
+    """HTTP client against the real app, with get_db overridden to the test session."""
+
+    async def override_get_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+    app.dependency_overrides.clear()

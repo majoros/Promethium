@@ -5,11 +5,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..auth import require
 from ..database.engine import get_db
 from ..managers import InvoiceManager
 from .. import schemas as s
 
-invoices_router = APIRouter(tags=["Invoices"])
+invoices_router = APIRouter(tags=["Invoices"], dependencies=[Depends(require("can_manage_invoices"))])
 
 
 @invoices_router.get(

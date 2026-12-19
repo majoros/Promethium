@@ -5,11 +5,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..auth import current_user, require
 from ..database.engine import get_db
 from ..managers import PaymentManager
 from .. import schemas as s
 
-payments_router = APIRouter(tags=["Payments"])
+payments_router = APIRouter(tags=["Payments"], dependencies=[Depends(require("can_manage_invoices"))])
 
 
 @payments_router.get(
@@ -72,9 +73,14 @@ async def get_payments_received(
     summary="Record payment",
     description="Apply a payment to an open invoice and refresh its status",
 )
-async def create_payment(request: Request, payment_data: s.PaymentCreate, db: AsyncSession = Depends(get_db)):
+async def create_payment(
+    request: Request,
+    payment_data: s.PaymentCreate,
+    user: s.User = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
     pm = PaymentManager(db)
-    new_payment = await pm.create(payment_data)
+    new_payment = await pm.create(payment_data, recorded_by_pid=user.pid)
     return s.PromethiumResponse[s.Payment](data=new_payment)
 
 

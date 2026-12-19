@@ -27,7 +27,7 @@ async def seed_users(db: AsyncSession) -> dict[str, s.User]:
     um = UserManager(db)
     users: dict[str, s.User] = {}
     for row in ldd.users:
-        user = await um.create(s.UserCreate(**row))
+        user = await um.create(s.UserCreate(**row, password=ldd.DEV_PASSWORD))
         users[user.email] = user
     logger.info(f"Seeded {len(users)} users")
     return users

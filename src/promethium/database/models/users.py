@@ -28,6 +28,12 @@ class Users(HasPid, HasEnabled, HasTimestamps, PromethiumBase):
 
     last_login_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), nullable=True, info={"searchable": True})
 
+    # Credentials. Never searchable: these must not be filterable through the search API.
+    password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Reserved for a future Google/Apple sign-in: provider name and the provider's user id.
+    auth_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    provider_subject: Mapped[str | None] = mapped_column(String, nullable=True)
+
     # Driver-only fields. Null for admins and dispatchers.
     license_number: Mapped[str | None] = mapped_column(String, nullable=True, info={"searchable": True})
     license_expires_on: Mapped[date | None] = mapped_column(Date, nullable=True, info={"searchable": True})
