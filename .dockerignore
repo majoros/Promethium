@@ -1,0 +1,15 @@
+.git
+.worktrees
+.venv
+.idea
+.ruff_cache
+.pytest_cache
+__pycache__
+htmlcov
+.coverage
+docs
+tests
+sbin
+deploy
+Dockerfile*
+*.md

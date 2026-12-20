@@ -1,0 +1,63 @@
+# Production stack: Postgres, the API, the UI (static files behind nginx) and
+# Caddy in front for TLS and routing. Run through ./prod, which points compose
+# at /opt/promethium/.env for the secrets.
+#
+# Paths are relative to this directory, inside /opt/promethium/Promethium.
+
+name: promethium
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: promethium
+      POSTGRES_PASSWORD: ${PM_PROD_SQL_PASSWORD:?set in .env}
+      POSTGRES_DB: promethium
+    volumes:
+      - ../../data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U promethium -d promethium"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ..
+    restart: unless-stopped
+    environment:
+      PM_ENV_ENVIRONMENT: PROD
+      PM_ENV_SECRET_KEY: ${PM_ENV_SECRET_KEY:?set in .env}
+      PM_ENV_COOKIE_SECURE: ${PM_ENV_COOKIE_SECURE:-true}
+      PM_PROD_SQL_HOST: db
+      PM_PROD_SQL_USER: promethium
+      PM_PROD_SQL_PASSWORD: ${PM_PROD_SQL_PASSWORD}
+      PM_PROD_SQL_DATABASE: promethium
+      # A small VM; the defaults are sized for a larger pool.
+      PM_PROD_SQL_POOL_SIZE: 5
+      PM_PROD_SQL_MAX_OVERFLOW: 5
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ../../Promethium-UI
+    restart: unless-stopped
+    environment:
+      SITE_ENV: PROD
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # ":80" for plain HTTP on the instance IP, or a hostname for automatic HTTPS.
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../data/caddy:/data
+    depends_on:
+      - api
+      - web

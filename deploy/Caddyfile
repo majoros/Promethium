@@ -1,0 +1,13 @@
+# Routes /api to the backend and everything else to the UI container.
+# SITE_ADDRESS comes from .env: ":80" for plain HTTP, a hostname for HTTPS.
+{$SITE_ADDRESS}
+
+encode gzip
+
+handle /api/* {
+	reverse_proxy api:8000
+}
+
+handle {
+	reverse_proxy web:80
+}

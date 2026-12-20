@@ -1,0 +1,45 @@
+#!/bin/bash
+# Manage the production stack on the VM. Run from anywhere.
+#
+#   deploy/prod up                 build images and start (or restart changed) services
+#   deploy/prod down               stop everything; data stays in /opt/promethium/data
+#   deploy/prod logs [service]     follow logs
+#   deploy/prod ps                 service status
+#   deploy/prod update             pull both repos, rebuild, restart
+#   deploy/prod bootstrap <email>  create the first admin or reset a password
+#   deploy/prod <anything else>    passed to docker compose as is
+set -euo pipefail
+
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+APP_DIR="${APP_DIR:-$( cd -- "${SCRIPT_DIR}/../.." &> /dev/null && pwd )}"
+ENV_FILE="${APP_DIR}/.env"
+
+if [ ! -f "${ENV_FILE}" ]; then
+    echo "Missing ${ENV_FILE}; run deploy/setup-vm.sh first." >&2
+    exit 1
+fi
+
+compose() {
+    docker compose --project-directory "${SCRIPT_DIR}" --env-file "${ENV_FILE}" "$@"
+}
+
+ACTION="${1:-}"
+shift || true
+
+case "${ACTION}" in
+    up)        compose up -d --build --remove-orphans "$@" ;;
+    down)      compose down "$@" ;;
+    logs)      compose logs -f --tail=200 "$@" ;;
+    ps)        compose ps "$@" ;;
+    update)
+        git -C "${APP_DIR}/Promethium" pull --ff-only
+        git -C "${APP_DIR}/Promethium-UI" pull --ff-only
+        compose up -d --build --remove-orphans
+        ;;
+    bootstrap)
+        [ -n "${1:-}" ] || { echo "Usage: $0 bootstrap <email>" >&2; exit 2; }
+        compose exec api python -m promethium.commands.bootstrap_admin --email "$1"
+        ;;
+    "")        sed -n '2,11p' "$0"; exit 2 ;;
+    *)         compose "${ACTION}" "$@" ;;
+esac

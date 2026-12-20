@@ -1,0 +1,20 @@
+#!/bin/bash
+# Run the test suite with coverage.
+#
+#   sbin/test                 whole suite, coverage summary in the terminal
+#   sbin/test tests/test_auth.py -k login    extra arguments go to pytest
+#
+# The HTML report is written to htmlcov/index.html.
+set -euo pipefail
+
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+cd "${SCRIPT_DIR}/../"
+
+uv run pytest \
+    --cov=promethium \
+    --cov-report=term-missing:skip-covered \
+    --cov-report=html \
+    "$@"
+
+echo
+echo "HTML coverage report: file://${PWD}/htmlcov/index.html"

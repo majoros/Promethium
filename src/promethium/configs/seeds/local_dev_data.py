@@ -3,7 +3,7 @@ seed data
 """
 
 # Development-only password shared by every seeded user. Never use it outside DEV.
-DEV_PASSWORD = "Promethium!dev1"
+DEV_PASSWORD = "12345678"
 
 users = [
     {
@@ -96,7 +96,7 @@ customers = [
                 "label": "Basement",
                 "capacity_gallons": "275.00",
                 "estimated_daily_usage_gallons": "4.50",
-                "last_delivery_on": "2026-11-02",
+                "days_since_delivery": 48,
                 "delivery_instructions": "Fill pipe on the left side of the house.",
             },
         ],
@@ -117,7 +117,7 @@ customers = [
                 "label": "Garage",
                 "capacity_gallons": "330.00",
                 "estimated_daily_usage_gallons": "5.25",
-                "last_delivery_on": "2026-10-20",
+                "days_since_delivery": 61,
             },
         ],
     },
@@ -136,14 +136,14 @@ customers = [
                 "label": "House",
                 "capacity_gallons": "275.00",
                 "estimated_daily_usage_gallons": "3.75",
-                "last_delivery_on": "2026-11-18",
+                "days_since_delivery": 32,
             },
             {
                 "label": "Cottage",
                 "street_address": "9 Ridge Road",
                 "capacity_gallons": "275.00",
                 "estimated_daily_usage_gallons": "1.50",
-                "last_delivery_on": "2026-09-30",
+                "days_since_delivery": 81,
                 "delivery_instructions": "Rental cottage behind the main house. Dog on property.",
             },
         ],
@@ -163,7 +163,7 @@ customers = [
                 "label": "Basement",
                 "capacity_gallons": "275.00",
                 "estimated_daily_usage_gallons": "6.00",
-                "last_delivery_on": "2026-11-10",
+                "days_since_delivery": 40,
             },
         ],
     },
@@ -185,7 +185,7 @@ customers = [
                 "label": "Main",
                 "capacity_gallons": "1000.00",
                 "estimated_daily_usage_gallons": "22.00",
-                "last_delivery_on": "2026-11-14",
+                "days_since_delivery": 76,
                 "delivery_instructions": "Deliver before 11am. Fill pipe behind the dumpster enclosure.",
             },
         ],
@@ -209,7 +209,7 @@ customers = [
                 "label": "Boiler Room",
                 "capacity_gallons": "2000.00",
                 "estimated_daily_usage_gallons": "55.00",
-                "last_delivery_on": "2026-11-20",
+                "days_since_delivery": 30,
             },
         ],
     },
@@ -217,8 +217,117 @@ customers = [
 
 POSTED_PRICE_PER_GALLON = "4.389"
 
+# Every tank above carries days_since_delivery, its last delivery that many days before the seed runs.
+# A delivered order overwrites it with its own delivery date.
+#
+# days_from_today is relative to the day the seed runs: negative is history (backdated after the
+# order is driven to its state), 0 is today, positive is upcoming. Rows without it are undated.
+# (customer, tank, requested_gallons, order_type) must be unique, tests use it to find a row's order.
 # A payment row without an amount pays the invoice balance in full.
 delivery_orders = [
+    # Delivered long ago and never paid: the overdue invoice on the billing board (30-day terms).
+    {
+        "customer": "gus@millbrookdiner.example.com",
+        "tank": "Main",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "550.00",
+        "driver": "sara.driver@promethium.local",
+        "truck": "T-02",
+        "days_from_today": -40,
+        "state": "DELIVERED",
+        "delivered_gallons": "546.30",
+    },
+    # Previous week.
+    {
+        "customer": "maria.costa@example.com",
+        "tank": "Garage",
+        "order_type": "WILL_CALL",
+        "requested_gallons": "150.00",
+        "driver": "mike.driver@promethium.local",
+        "truck": "T-01",
+        "days_from_today": -7,
+        "state": "DELIVERED",
+        "delivered_gallons": "148.70",
+        "payments": [
+            {"method": "CREDIT_CARD", "reference": "CC-4471"},
+        ],
+    },
+    {
+        "customer": "facilities@ppes.example.org",
+        "tank": "Boiler Room",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "900.00",
+        "driver": "tom.driver@promethium.local",
+        "truck": "T-03",
+        "days_from_today": -6,
+        "state": "DELIVERED",
+        "delivered_gallons": "897.40",
+        "delivery_notes": "PO 2026-1160",
+    },
+    {
+        "customer": "henry.walsh@example.com",
+        "tank": "House",
+        "order_type": "WILL_CALL",
+        "requested_gallons": "120.00",
+        "driver": "sara.driver@promethium.local",
+        "truck": "T-02",
+        "days_from_today": -6,
+        "state": "DELIVERED",
+        "delivered_gallons": "118.60",
+        "payments": [
+            {"amount": "250.00", "method": "CHECK", "reference": "2217"},
+        ],
+    },
+    {
+        "customer": "john.baker@example.com",
+        "tank": "Basement",
+        "order_type": "WILL_CALL",
+        "requested_gallons": "100.00",
+        "days_from_today": -4,
+        "state": "CANCELLED",
+        "cancel_reason": "Customer found the tank fuller than the gauge showed.",
+    },
+    {
+        "customer": "gus@millbrookdiner.example.com",
+        "tank": "Main",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "250.00",
+        "driver": "mike.driver@promethium.local",
+        "truck": "T-01",
+        "days_from_today": -3,
+        "state": "DELIVERED",
+        "delivered_gallons": "247.90",
+        "payments": [
+            {"amount": "500.00", "method": "ACH", "reference": "ACH-77790"},
+        ],
+    },
+    {
+        "customer": "maria.costa@example.com",
+        "tank": "Garage",
+        "order_type": "WILL_CALL",
+        "requested_gallons": "100.00",
+        "driver": "tom.driver@promethium.local",
+        "truck": "T-03",
+        "days_from_today": -2,
+        "state": "DELIVERED",
+        "delivered_gallons": "99.50",
+        "delivery_notes": "Cold snap top-off.",
+        "payments": [
+            {"method": "CASH"},
+        ],
+    },
+    {
+        "customer": "john.baker@example.com",
+        "tank": "Basement",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "100.00",
+        "driver": "sara.driver@promethium.local",
+        "truck": "T-02",
+        "days_from_today": -1,
+        "state": "DELIVERED",
+        "delivered_gallons": "101.80",
+    },
+    # Today.
     {
         "customer": "john.baker@example.com",
         "tank": "Basement",
@@ -280,11 +389,103 @@ delivery_orders = [
         "state": "SCHEDULED",
         "delivery_notes": "PO 2026-1187",
     },
+    # Next week.
+    {
+        "customer": "henry.walsh@example.com",
+        "tank": "House",
+        "order_type": "EMERGENCY",
+        "requested_gallons": "100.00",
+        "driver": "tom.driver@promethium.local",
+        "truck": "T-03",
+        "days_from_today": 1,
+        "state": "SCHEDULED",
+        "delivery_notes": "Gauge reads empty after the cold snap. Call before arriving.",
+    },
+    {
+        "customer": "gus@millbrookdiner.example.com",
+        "tank": "Main",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "400.00",
+        "driver": "mike.driver@promethium.local",
+        "truck": "T-01",
+        "days_from_today": 2,
+        "state": "SCHEDULED",
+        "delivery_notes": "Deliver before 11am.",
+    },
+    {
+        "customer": "john.baker@example.com",
+        "tank": "Basement",
+        "order_type": "WILL_CALL",
+        "requested_gallons": "120.00",
+        "driver": "sara.driver@promethium.local",
+        "truck": "T-02",
+        "days_from_today": 3,
+        "state": "SCHEDULED",
+    },
+    {
+        "customer": "facilities@ppes.example.org",
+        "tank": "Boiler Room",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "800.00",
+        "driver": "mike.driver@promethium.local",
+        "truck": "T-01",
+        "days_from_today": 4,
+        "state": "SCHEDULED",
+        "delivery_notes": "PO 2026-1203",
+    },
+    {
+        "customer": "maria.costa@example.com",
+        "tank": "Garage",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "150.00",
+        "driver": "sara.driver@promethium.local",
+        "truck": "T-02",
+        "days_from_today": 5,
+        "state": "SCHEDULED",
+        "delivery_notes": "Morning delivery.",
+    },
+    {
+        "customer": "henry.walsh@example.com",
+        "tank": "House",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "120.00",
+        "driver": "mike.driver@promethium.local",
+        "truck": "T-01",
+        "days_from_today": 6,
+        "state": "SCHEDULED",
+        "delivery_notes": "Follow-up fill after the emergency delivery.",
+    },
+    {
+        "customer": "priya.nair@example.com",
+        "tank": "Basement",
+        "order_type": "AUTOMATIC",
+        "requested_gallons": "150.00",
+        "driver": "tom.driver@promethium.local",
+        "truck": "T-03",
+        "days_from_today": 7,
+        "state": "SCHEDULED",
+    },
+    # Requested but not yet planned.
     {
         "customer": "henry.walsh@example.com",
         "tank": "House",
         "order_type": "WILL_CALL",
         "requested_gallons": "150.00",
+        "state": "PENDING",
+    },
+    {
+        "customer": "maria.costa@example.com",
+        "tank": "Garage",
+        "order_type": "WILL_CALL",
+        "requested_gallons": "120.00",
+        "state": "PENDING",
+        "delivery_notes": "Customer will call with a preferred day.",
+    },
+    {
+        "customer": "gus@millbrookdiner.example.com",
+        "tank": "Main",
+        "order_type": "WILL_CALL",
+        "requested_gallons": "300.00",
         "state": "PENDING",
     },
     {
