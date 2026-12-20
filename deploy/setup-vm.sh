@@ -43,9 +43,21 @@ if ! id -nG "${APP_USER}" | grep -qw docker; then
     echo "Added ${APP_USER} to the docker group; log out and in for it to apply."
 fi
 
-step "Docker Compose plugin"
-# Not packaged for Amazon Linux 2023; install the release binary.
+step "Docker Buildx plugin"
+# Also not packaged for Amazon Linux 2023; compose build needs it.
 PLUGIN_DIR=/usr/local/lib/docker/cli-plugins
+if ! docker buildx version >/dev/null 2>&1; then
+    mkdir -p "${PLUGIN_DIR}"
+    GOARCH=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')   # buildx release names use Go arch names
+    BUILDX_TAG=$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest | grep -oP '"tag_name": *"\K[^"]+')
+    curl -fsSL "https://github.com/docker/buildx/releases/download/${BUILDX_TAG}/buildx-${BUILDX_TAG}.linux-${GOARCH}" \
+        -o "${PLUGIN_DIR}/docker-buildx"
+    chmod +x "${PLUGIN_DIR}/docker-buildx"
+fi
+docker buildx version
+
+step "Docker Compose plugin"
+# Not packaged for Amazon Linux 2023 either; install the release binary.
 if ! docker compose version >/dev/null 2>&1; then
     mkdir -p "${PLUGIN_DIR}"
     ARCH=$(uname -m)   # x86_64 or aarch64, both used verbatim in the release names
