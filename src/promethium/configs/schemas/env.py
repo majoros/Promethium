@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ...constants import EnvironmentTypes
 
-# Only ever used when ENVIRONMENT is DEV and PM_ENV_SECRET_KEY is unset.
+# Only ever used when PM_ENV_ENVIRONMENT=DEV is set explicitly and PM_ENV_SECRET_KEY is unset.
 DEV_SECRET_KEY = "promethium-dev-only-secret-key-change-me"
 
 
@@ -37,8 +37,8 @@ class ConfigEnvironment(BaseSettings):
     )
     ENVIRONMENT: EnvironmentTypes = Field(
         title="Environment",
-        description="The environment type to use.",
-        default=EnvironmentTypes.DEV
+        description="The environment type to use. A missing value means PROD; set DEV explicitly for local development.",
+        default=EnvironmentTypes.PROD
     )
     BASE_DIR: str = Field(
         title="Base directory",

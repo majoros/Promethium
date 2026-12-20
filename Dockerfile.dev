@@ -8,12 +8,14 @@
 #
 # Mount the repo at /app so uvicorn reloads on edits. Postgres data lives in
 # /var/lib/postgresql/data; mount a volume there to keep it between runs.
+# The container runs as DEV (PM_ENV_ENVIRONMENT=DEV).
 # A new database is seeded with sample data on first start. Set
 # PROMETHIUM_SEED=always to reset and reseed on every start.
 
 FROM python:3.15-alpine
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
+ENV PM_ENV_ENVIRONMENT=DEV \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     APP_HOME=/app \
     PYTHONPATH=/app/src \

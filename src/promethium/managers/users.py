@@ -12,6 +12,7 @@ from ..database import crud as c
 from ..security import INVALID_LOGIN, hash_password_async, verify_password_async
 
 DRIVER_ONLY_FIELDS = ("license_number", "license_expires_on", "hire_date")
+LAST_ADMIN_MESSAGE = "At least one enabled admin is required."
 
 # -----------------------------
 # Role policies (what each role may do)
@@ -137,6 +138,22 @@ class UserFactory(
                     f"Only drivers may set: {', '.join(extra)}.", "User"
                 )
 
+    async def _other_enabled_admins(self, pid: UUID) -> int:
+        """Count enabled ADMIN users other than `pid`, in this session."""
+        admins = await c.users.get_by_role(db=self.db, role=s.UserRoles.ADMIN, enabled_only=True)
+        return sum(1 for a in admins if a.pid != pid)
+
+    async def _guard_last_admin(self, existing: s.User, changes: dict) -> None:
+        """Refuse a change that would leave no enabled admin."""
+        if not (existing.enabled and s.UserRoles(existing.role) == s.UserRoles.ADMIN):
+            return
+        disabling = changes.get("enabled") is False
+        demoting = (
+            changes.get("role") is not None and s.UserRoles(changes["role"]) != s.UserRoles.ADMIN
+        )
+        if (disabling or demoting) and await self._other_enabled_admins(existing.pid) == 0:
+            raise exp.PromethiumInvalidStateError(LAST_ADMIN_MESSAGE, self.object_name)
+
     @err
     async def get_by_pid(self, pid: UUID) -> s.User:
         return await super().get_by_pid(pid)
@@ -185,6 +202,7 @@ class UserFactory(
         self._check_role_fields(
             s.UserRoles(merged["role"]), merged["license_number"], merged["license_expires_on"], merged["hire_date"]
         )
+        await self._guard_last_admin(existing, changes)
         if password:
             changes["password_hash"] = await hash_password_async(password)
         # A dict, because UserUpdate has no password_hash field.
@@ -219,7 +237,8 @@ class UserFactory(
 
     @err
     async def delete(self, pid: UUID) -> bool:
-        await self.get_by_pid(pid)
+        existing = await self.get_by_pid(pid)
+        await self._guard_last_admin(existing, {"enabled": False})
         return await super().delete(pid)
 
     @err

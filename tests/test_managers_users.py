@@ -175,3 +175,49 @@ class TestReadsAndDelete:
         await build.driver(first_name="Mike", last_name="Morgan")
         total, rows = await UserManager(db).search(s.UserSearchOptions(filters=[{"id": "role", "value": "DRIVER"}]))
         assert total == 1 and rows[0].first_name == "Mike"
+
+
+class TestLastAdminGuard:
+    async def test_disabling_the_only_admin_is_refused(self, db, build):
+        admin = await build.user(s.UserRoles.ADMIN)
+        with pytest.raises(exp.PromethiumInvalidStateError):
+            await UserManager(db).update(admin.pid, s.UserUpdate(enabled=False))
+        assert (await UserManager(db).get_by_pid(admin.pid)).enabled is True
+
+    async def test_demoting_the_only_admin_is_refused(self, db, build):
+        admin = await build.user(s.UserRoles.ADMIN)
+        with pytest.raises(exp.PromethiumInvalidStateError):
+            await UserManager(db).update(admin.pid, s.UserUpdate(role=s.UserRoles.DISPATCHER))
+        assert (await UserManager(db).get_by_pid(admin.pid)).role == s.UserRoles.ADMIN
+
+    async def test_deleting_the_only_admin_is_refused(self, db, build):
+        admin = await build.user(s.UserRoles.ADMIN)
+        with pytest.raises(exp.PromethiumInvalidStateError):
+            await UserManager(db).delete(admin.pid)
+        assert (await UserManager(db).get_by_pid(admin.pid)).pid == admin.pid
+
+    async def test_second_admin_can_be_disabled_only_while_another_remains(self, db, build):
+        first = await build.user(s.UserRoles.ADMIN)
+        second = await build.user(s.UserRoles.ADMIN)
+        um = UserManager(db)
+        assert (await um.update(first.pid, s.UserUpdate(enabled=False))).enabled is False
+        remaining = await um.get_by_role(s.UserRoles.ADMIN)
+        assert [a.pid for a in remaining] == [second.pid]
+        with pytest.raises(exp.PromethiumInvalidStateError):
+            await um.update(second.pid, s.UserUpdate(enabled=False))
+        assert (await um.get_by_pid(second.pid)).enabled is True
+
+    async def test_disabling_a_dispatcher_is_allowed(self, db, build):
+        await build.user(s.UserRoles.ADMIN)
+        dispatcher = await build.user(s.UserRoles.DISPATCHER)
+        updated = await UserManager(db).update(dispatcher.pid, s.UserUpdate(enabled=False))
+        assert updated.enabled is False
+
+    async def test_deleting_a_disabled_admin_and_a_dispatcher_is_allowed(self, db, build):
+        first = await build.user(s.UserRoles.ADMIN)
+        await build.user(s.UserRoles.ADMIN)
+        dispatcher = await build.user(s.UserRoles.DISPATCHER)
+        um = UserManager(db)
+        await um.update(first.pid, s.UserUpdate(enabled=False))
+        assert await um.delete(first.pid) is True
+        assert await um.delete(dispatcher.pid) is True

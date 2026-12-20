@@ -53,6 +53,19 @@ if [ "$ACTION" = "SEED" ]; then
     exit
 fi
 
+# Create or reset the first admin inside the running container: ./sbin/dev BOOTSTRAP admin@example.com
+if [ "$ACTION" = "BOOTSTRAP" ]; then
+    if [ -z "$2" ]; then
+        echo "Usage: $0 BOOTSTRAP <email>"
+        exit 2
+    fi
+    ${SUDO} docker exec -it \
+        ${PM_ENV_BOOTSTRAP_PASSWORD:+-e PM_ENV_BOOTSTRAP_PASSWORD} \
+        promethium \
+        su-exec promethium python -m promethium.commands.bootstrap_admin --email "$2"
+    exit
+fi
+
 if [ "$ACTION" = "CLEAN" ]; then
     if [ -d "./.venv/PGDATA" ]; then
         ${SUDO} rm -Rf ./.venv/PGDATA
@@ -61,5 +74,5 @@ if [ "$ACTION" = "CLEAN" ]; then
     exit
 fi
 
-echo "The ACTION $ACTION is not valid (BUILD FBUILD RUN SEED CLEAN)."
+echo "The ACTION $ACTION is not valid (BUILD FBUILD RUN SEED BOOTSTRAP CLEAN)."
 exit 2

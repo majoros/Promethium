@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .base import SearchOptions
 
+PASSWORD_MIN_LENGTH = 8
+
 
 class UserRoles(str, Enum):
     """
@@ -92,7 +94,7 @@ class UserCreate(UserBase):
 
     password: Optional[str] = Field(
         default=None,
-        min_length=8,
+        min_length=PASSWORD_MIN_LENGTH,
         max_length=128,
         title="Password",
         description="Initial login password, set by an administrator. At least 8 characters.",
@@ -200,7 +202,7 @@ class UserUpdate(BaseModel):
 
     password: Optional[str] = Field(
         default=None,
-        min_length=8,
+        min_length=PASSWORD_MIN_LENGTH,
         max_length=128,
         title="Password",
         description="New login password. Resets the user's password; at least 8 characters.",
@@ -301,7 +303,7 @@ class ChangePasswordRequest(BaseModel):
     )
 
     new_password: str = Field(
-        min_length=8,
+        min_length=PASSWORD_MIN_LENGTH,
         max_length=128,
         title="New Password",
         description="The new password. At least 8 characters.",

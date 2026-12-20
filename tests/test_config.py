@@ -3,11 +3,12 @@
 import uuid
 
 import pytest
+from loguru import logger
 from pydantic import BaseModel, SecretStr
 
 from promethium import cfg, exceptions as exp, utils
 from promethium.configs.schemas.database import ConfigDatabase
-from promethium.configs.schemas.env import ConfigEnvironment
+from promethium.configs.schemas.env import DEV_SECRET_KEY, ConfigEnvironment
 from promethium.configs.utils import CustomSecret
 from promethium.constants import EnvironmentTypes
 from promethium.database import models as m
@@ -78,12 +79,34 @@ class TestConfigDatabase:
 
 
 class TestConfigEnvironment:
-    def test_defaults(self):
-        env = ConfigEnvironment()
-        assert env.ENVIRONMENT == EnvironmentTypes.DEV
+    def test_defaults_to_prod_and_requires_secret_key(self, monkeypatch):
+        monkeypatch.delenv("PM_ENV_ENVIRONMENT", raising=False)
+        monkeypatch.delenv("PM_ENV_SECRET_KEY", raising=False)
+        with pytest.raises(ValueError, match="PM_ENV_SECRET_KEY"):
+            ConfigEnvironment(_env_file=None)
+
+    def test_prod_with_secret_key_starts(self, monkeypatch):
+        monkeypatch.delenv("PM_ENV_ENVIRONMENT", raising=False)
+        monkeypatch.delenv("PM_ENV_SECRET_KEY", raising=False)
+        env = ConfigEnvironment(_env_file=None, SECRET_KEY="x")
+        assert env.ENVIRONMENT == EnvironmentTypes.PROD
+        assert env.COOKIE_SECURE is True
+        assert env.SECRET_KEY.get_secret_value() == "x"
         assert env.DEBUG is False
         assert env.TESTING is False
         assert env.LOG_LEVEL == "INFO"
+
+    def test_dev_without_secret_key_falls_back_with_warning(self, monkeypatch):
+        monkeypatch.delenv("PM_ENV_SECRET_KEY", raising=False)
+        messages = []
+        handler = logger.add(messages.append, level="WARNING")
+        try:
+            env = ConfigEnvironment(_env_file=None, ENVIRONMENT="DEV")
+        finally:
+            logger.remove(handler)
+        assert env.SECRET_KEY.get_secret_value() == DEV_SECRET_KEY
+        assert env.COOKIE_SECURE is False
+        assert any("PM_ENV_SECRET_KEY" in str(m) for m in messages)
 
     def test_app_config_is_assembled(self):
         assert cfg.env.ENVIRONMENT in {e.value for e in EnvironmentTypes}
