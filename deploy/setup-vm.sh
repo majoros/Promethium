@@ -32,6 +32,13 @@ fi
 
 step() { echo; echo "==> $*"; }
 
+# True when the installed buildx is at least $1 (x.y.z). Amazon Linux ships an old one.
+buildx_at_least() {
+    local have
+    have=$(docker buildx version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1) || return 1
+    [ -n "${have}" ] && [ "$(printf '%s\n%s\n' "$1" "${have}" | sort -V | head -1)" = "$1" ]
+}
+
 step "System packages"
 dnf -y update
 dnf -y install docker git dnf-automatic
@@ -44,9 +51,10 @@ if ! id -nG "${APP_USER}" | grep -qw docker; then
 fi
 
 step "Docker Buildx plugin"
-# Also not packaged for Amazon Linux 2023; compose build needs it.
+# Amazon Linux 2023 ships buildx 0.12, older than compose build needs; install the release binary over it.
 PLUGIN_DIR=/usr/local/lib/docker/cli-plugins
-if ! docker buildx version >/dev/null 2>&1; then
+if ! buildx_at_least 0.17.0; then
+    # /usr/local/lib/docker/cli-plugins is searched before the packaged /usr/libexec/docker/cli-plugins, so the new binary wins without touching the package.
     mkdir -p "${PLUGIN_DIR}"
     GOARCH=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')   # buildx release names use Go arch names
     BUILDX_TAG=$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest | grep -oP '"tag_name": *"\K[^"]+')
