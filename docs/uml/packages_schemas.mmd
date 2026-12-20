@@ -1,0 +1,44 @@
+classDiagram
+  class schemas {
+  }
+  class base {
+  }
+  class customers {
+  }
+  class delivery_orders {
+  }
+  class invoices {
+  }
+  class payments {
+  }
+  class reports {
+  }
+  class tanks {
+  }
+  class trucks {
+  }
+  class users {
+  }
+  schemas --> base
+  schemas --> customers
+  schemas --> delivery_orders
+  schemas --> invoices
+  schemas --> payments
+  schemas --> reports
+  schemas --> tanks
+  schemas --> trucks
+  schemas --> users
+  customers --> base
+  customers --> tanks
+  delivery_orders --> base
+  delivery_orders --> customers
+  delivery_orders --> tanks
+  delivery_orders --> trucks
+  delivery_orders --> users
+  invoices --> base
+  invoices --> payments
+  payments --> base
+  reports --> customers
+  tanks --> base
+  trucks --> base
+  users --> base

@@ -1,0 +1,32 @@
+#!/bin/bash
+# Generate UML class and package diagrams from the source with pyreverse.
+#
+#   sbin/uml            Mermaid (.mmd) into docs/uml, renders inline on GitHub
+#   sbin/uml puml       PlantUML
+#   sbin/uml svg        needs Graphviz (dot) on PATH
+set -euo pipefail
+
+FORMAT="${1:-mmd}"
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+cd "${SCRIPT_DIR}/../"
+
+OUT_DIR="docs/uml"
+mkdir -p "${OUT_DIR}"
+
+# One diagram per layer; the whole package in one picture is unreadable.
+declare -A LAYERS=(
+    [models]="src/promethium/database/models"
+    [managers]="src/promethium/managers"
+    [schemas]="src/promethium/schemas"
+)
+
+for name in "${!LAYERS[@]}"; do
+    uvx --from pylint pyreverse \
+        --output "${FORMAT}" \
+        --project "${name}" \
+        --output-directory "${OUT_DIR}" \
+        "${LAYERS[$name]}"
+done
+
+echo "Diagrams written to ${OUT_DIR}:"
+ls -1 "${OUT_DIR}"

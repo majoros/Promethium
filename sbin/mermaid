@@ -1,0 +1,17 @@
+#!/bin/bash
+# Run the Mermaid live editor locally for viewing docs/uml/*.mmd.
+#
+#   sbin/mermaid        start on http://localhost:7234 (Ctrl-C stops it)
+#
+# Paste a diagram file's contents into the editor; nothing leaves this machine.
+
+PORT="${1:-7234}"
+
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    SUDO=""
+else
+    SUDO="sudo"
+fi
+
+echo "Mermaid live editor: http://localhost:${PORT}"
+${SUDO} docker run --rm -p "${PORT}:8080" ghcr.io/mermaid-js/mermaid-live-editor

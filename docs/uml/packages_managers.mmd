@@ -1,0 +1,47 @@
+classDiagram
+  class managers {
+  }
+  class base {
+  }
+  class customers {
+  }
+  class delivery_orders {
+  }
+  class invoices {
+  }
+  class payments {
+  }
+  class reports {
+  }
+  class tanks {
+  }
+  class trucks {
+  }
+  class users {
+  }
+  managers --> base
+  managers --> customers
+  managers --> delivery_orders
+  managers --> invoices
+  managers --> payments
+  managers --> reports
+  managers --> tanks
+  managers --> trucks
+  managers --> users
+  customers --> base
+  delivery_orders --> base
+  delivery_orders --> customers
+  delivery_orders --> invoices
+  delivery_orders --> trucks
+  delivery_orders --> users
+  invoices --> base
+  invoices --> customers
+  payments --> base
+  payments --> invoices
+  reports --> customers
+  reports --> delivery_orders
+  reports --> invoices
+  reports --> tanks
+  tanks --> base
+  trucks --> base
+  users --> base

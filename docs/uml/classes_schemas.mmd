@@ -1,0 +1,552 @@
+classDiagram
+  class ChangePasswordRequest {
+    current_password : str
+    model_config
+    new_password : str
+  }
+  class Customer {
+    created_at : Optional[dt]
+    model_config
+    pid : UUID
+    tanks : List[Tank]
+    updated_at : Optional[dt]
+  }
+  class CustomerBase {
+    business_name : Optional[str]
+    customer_type
+    email : Optional[str]
+    enabled : bool
+    first_name : str
+    last_name : str
+    model_config
+    notes : Optional[str]
+    payment_terms_days : Optional[int]
+    phone : Optional[str]
+    postal_code : str
+    purchase_order_required : bool
+    state : str
+    street_address : str
+    tax_id : Optional[str]
+    town : str
+  }
+  class CustomerCreate {
+    model_config
+  }
+  class CustomerSearchOptions {
+    model_config
+  }
+  class CustomerTypes {
+    name
+  }
+  class CustomerUpdate {
+    business_name : Optional[str]
+    customer_type : Optional[CustomerTypes]
+    email : Optional[str]
+    enabled : Optional[bool]
+    first_name : Optional[str]
+    last_name : Optional[str]
+    model_config
+    notes : Optional[str]
+    payment_terms_days : Optional[int]
+    phone : Optional[str]
+    postal_code : Optional[str]
+    purchase_order_required : Optional[bool]
+    state : Optional[str]
+    street_address : Optional[str]
+    tax_id : Optional[str]
+    town : Optional[str]
+  }
+  class DateRangeReport {
+    end_on : date
+    model_config
+    start_on : date
+  }
+  class DeliveriesReport {
+    group_by
+    model_config
+    rows : List[DeliveryPeriodRow]
+  }
+  class DeliveryOrder {
+    created_at : Optional[dt]
+    created_by_pid : Optional[UUID]
+    customer : Optional[Customer]
+    delivered_at : Optional[dt]
+    delivered_gallons : Optional[Decimal]
+    driver : Optional[User]
+    model_config
+    order_number : str
+    pid : UUID
+    status
+    tank : Optional[Tank]
+    truck : Optional[Truck]
+    updated_at : Optional[dt]
+  }
+  class DeliveryOrderBase {
+    customer_pid : UUID
+    delivery_notes : Optional[str]
+    driver_pid : Optional[UUID]
+    model_config
+    order_type
+    price_per_gallon
+    requested_gallons
+    scheduled_on : Optional[date]
+    tank_pid : UUID
+    truck_pid : Optional[UUID]
+  }
+  class DeliveryOrderCancel {
+    model_config
+    reason : Optional[str]
+  }
+  class DeliveryOrderComplete {
+    create_invoice : bool
+    delivered_at : Optional[dt]
+    delivered_gallons
+    delivery_notes : Optional[str]
+    model_config
+  }
+  class DeliveryOrderCreate {
+    model_config
+  }
+  class DeliveryOrderDBCreate {
+    created_by_pid : Optional[UUID]
+    model_config
+    order_number : str
+    status
+  }
+  class DeliveryOrderSchedule {
+    driver_pid : UUID
+    model_config
+    scheduled_on : date
+    truck_pid : UUID
+  }
+  class DeliveryOrderSearchOptions {
+    model_config
+  }
+  class DeliveryOrderUpdate {
+    delivered_at : Optional[dt]
+    delivered_gallons : Optional[Decimal]
+    delivery_notes : Optional[str]
+    driver_pid : Optional[UUID]
+    model_config
+    order_type : Optional[OrderTypes]
+    price_per_gallon : Optional[Decimal]
+    requested_gallons : Optional[Decimal]
+    scheduled_on : Optional[date]
+    status : Optional[OrderStatuses]
+    tank_pid : Optional[UUID]
+    truck_pid : Optional[UUID]
+  }
+  class DeliveryPeriodRow {
+    model_config
+    period_end : date
+    period_start : date
+  }
+  class DeliveryTotals {
+    deliveries : int
+    emergency_deliveries : int
+    gallons
+    model_config
+    sales_amount
+  }
+  class DriverActivityReport {
+    model_config
+    rows : List[DriverActivityRow]
+  }
+  class DriverActivityRow {
+    average_gallons
+    driver_name : str
+    driver_pid : Optional[UUID]
+    model_config
+  }
+  class Invoice {
+    created_at : Optional[dt]
+    invoice_number : str
+    model_config
+    payments : List[Payment]
+    pid : UUID
+    status
+    total
+    updated_at : Optional[dt]
+  }
+  class InvoiceBase {
+    customer_pid : UUID
+    due_on : Optional[date]
+    issued_on : Optional[date]
+    model_config
+    notes : Optional[str]
+    order_pid : Optional[UUID]
+    subtotal
+    tax
+  }
+  class InvoiceCreate {
+    model_config
+  }
+  class InvoiceDBCreate {
+    due_on : date
+    invoice_number : str
+    issued_on : date
+    model_config
+    status
+    total
+  }
+  class InvoiceSearchOptions {
+    model_config
+  }
+  class InvoiceStatuses {
+    name
+  }
+  class InvoiceUpdate {
+    due_on : Optional[date]
+    model_config
+    notes : Optional[str]
+    status : Optional[InvoiceStatuses]
+    subtotal : Optional[Decimal]
+    tax : Optional[Decimal]
+  }
+  class InvoiceVoid {
+    model_config
+    reason : Optional[str]
+  }
+  class LoginRequest {
+    email : str
+    model_config
+    password : str
+  }
+  class OrderStatuses {
+    name
+  }
+  class OrderTypes {
+    name
+  }
+  class Payment {
+    created_at : Optional[dt]
+    model_config
+    pid : UUID
+    recorded_by_pid : Optional[UUID]
+    updated_at : Optional[dt]
+  }
+  class PaymentBase {
+    amount
+    invoice_pid : UUID
+    method
+    model_config
+    notes : Optional[str]
+    paid_on : Optional[date]
+    reference : Optional[str]
+  }
+  class PaymentCreate {
+    model_config
+  }
+  class PaymentDBCreate {
+    model_config
+    paid_on : date
+    recorded_by_pid : Optional[UUID]
+  }
+  class PaymentMethods {
+    name
+  }
+  class PaymentSearchOptions {
+    model_config
+  }
+  class PaymentUpdate {
+    amount : Optional[Decimal]
+    method : Optional[PaymentMethods]
+    model_config
+    notes : Optional[str]
+    paid_on : Optional[date]
+    reference : Optional[str]
+  }
+  class PromethiumResponse {
+    code : int
+    context : Dict[str, Any]
+    data : Optional[ResponseDataType]
+    debug : Optional[Any]
+    errors : Optional[List[ResponseError]]
+    message : str
+    meta
+    model_config
+    status : str
+  }
+  class ReceivablesAging {
+    current
+    days_1_30
+    days_31_60
+    model_config
+    over_60
+  }
+  class ReceivablesReport {
+    aging
+    as_of : date
+    balance_due
+    customers : int
+    model_config
+    open_invoices : int
+    overdue_balance
+    rows : List[ReceivablesRow]
+  }
+  class ReceivablesRow {
+    amount_paid
+    balance_due
+    customer_name : str
+    customer_pid : UUID
+    customer_type
+    invoiced_total
+    model_config
+    oldest_due_on : Optional[date]
+    open_invoices : int
+    overdue_balance
+  }
+  class RefillProjectionReport {
+    as_of : date
+    estimated_gallons_needed
+    model_config
+    rows : List[RefillProjectionRow]
+    tanks : int
+    tanks_without_order : int
+    within_days : int
+  }
+  class RefillProjectionRow {
+    capacity_gallons
+    customer_name : str
+    customer_pid : UUID
+    days_until_due : int
+    estimated_daily_usage_gallons
+    estimated_gallons_needed
+    last_delivery_on : date
+    model_config
+    open_order_number : Optional[str]
+    refill_due_on : date
+    street_address : str
+    tank_label : str
+    tank_pid : UUID
+    town : str
+  }
+  class ReportBase {
+    generated_at : datetime
+    model_config
+  }
+  class ReportPeriods {
+    name
+  }
+  class ResponseBase {
+    meta
+    model_config
+  }
+  class ResponseError {
+    field : str
+    label : str
+    message : str
+    model_config
+  }
+  class ResponseMeta {
+    api_version : Optional[str]
+    model_config
+    timestamp : Optional[dt]
+    total_row_count : Optional[int]
+  }
+  class SearchFilter {
+    id : str
+    model_config
+    value : Union[str, bool, int, uuid.UUID, List[Optional[str]]]
+  }
+  class SearchOptions {
+    filters : List[SearchFilter]
+    global_filter : Optional[str]
+    limit_by_enabled : Optional[bool]
+    limit_by_user : Optional[bool]
+    model_config
+    size : int
+    sorting : List[SearchSorting]
+    start : int
+    parse_json_fields(values: Dict[str, Any]) Dict[str, Any]
+  }
+  class SearchSorting {
+    desc : bool
+    id : str
+    model_config
+  }
+  class SecretKeys {
+    fallback : Optional[SecretStr]
+    model_config
+    primary
+  }
+  class TableResponseMeta {
+    model_config
+    total_row_count : int
+  }
+  class Tank {
+    created_at : Optional[dt]
+    customer_pid : UUID
+    model_config
+    pid : UUID
+    updated_at : Optional[dt]
+  }
+  class TankBase {
+    capacity_gallons
+    delivery_instructions : Optional[str]
+    description : Optional[str]
+    enabled : bool
+    estimated_daily_usage_gallons : Optional[Decimal]
+    label : str
+    last_delivery_on : Optional[date]
+    model_config
+    postal_code : str
+    state : str
+    street_address : str
+    town : str
+  }
+  class TankCreate {
+    customer_pid : UUID
+    model_config
+  }
+  class TankSearchOptions {
+    model_config
+  }
+  class TankUpdate {
+    capacity_gallons : Optional[Decimal]
+    delivery_instructions : Optional[str]
+    description : Optional[str]
+    enabled : Optional[bool]
+    estimated_daily_usage_gallons : Optional[Decimal]
+    label : Optional[str]
+    last_delivery_on : Optional[date]
+    model_config
+    postal_code : Optional[str]
+    state : Optional[str]
+    street_address : Optional[str]
+    town : Optional[str]
+  }
+  class Truck {
+    created_at : Optional[dt]
+    model_config
+    pid : UUID
+    updated_at : Optional[dt]
+  }
+  class TruckBase {
+    capacity_gallons
+    enabled : bool
+    license_plate : Optional[str]
+    make : Optional[str]
+    model : Optional[str]
+    model_config
+    model_year : Optional[int]
+    notes : Optional[str]
+    truck_number : str
+  }
+  class TruckCreate {
+    model_config
+  }
+  class TruckSearchOptions {
+    model_config
+  }
+  class TruckUpdate {
+    capacity_gallons : Optional[Decimal]
+    enabled : Optional[bool]
+    license_plate : Optional[str]
+    make : Optional[str]
+    model : Optional[str]
+    model_config
+    model_year : Optional[int]
+    notes : Optional[str]
+    truck_number : Optional[str]
+  }
+  class User {
+    created_at : Optional[dt]
+    last_login_at : Optional[dt]
+    model_config
+    pid : UUID
+    updated_at : Optional[dt]
+  }
+  class UserBase {
+    email : str
+    enabled : bool
+    first_name : str
+    hire_date : Optional[date]
+    last_name : str
+    license_expires_on : Optional[date]
+    license_number : Optional[str]
+    model_config
+    phone : Optional[str]
+    role
+  }
+  class UserCreate {
+    model_config
+    password : Optional[str]
+  }
+  class UserCredentials {
+    model_config
+    password_hash : Optional[str]
+  }
+  class UserDBCreate {
+    auth_provider : Optional[str]
+    model_config
+    password_hash : Optional[str]
+    provider_subject : Optional[str]
+  }
+  class UserRoles {
+    name
+  }
+  class UserSearchOptions {
+    model_config
+  }
+  class UserUpdate {
+    email : Optional[str]
+    enabled : Optional[bool]
+    first_name : Optional[str]
+    hire_date : Optional[date]
+    last_name : Optional[str]
+    license_expires_on : Optional[date]
+    license_number : Optional[str]
+    model_config
+    password : Optional[str]
+    phone : Optional[str]
+    role : Optional[UserRoles]
+  }
+  Customer --|> CustomerBase
+  CustomerCreate --|> CustomerBase
+  CustomerSearchOptions --|> SearchOptions
+  DeliveryOrder --|> DeliveryOrderBase
+  DeliveryOrderCreate --|> DeliveryOrderBase
+  DeliveryOrderDBCreate --|> DeliveryOrderBase
+  DeliveryOrderSearchOptions --|> SearchOptions
+  Invoice --|> InvoiceBase
+  InvoiceCreate --|> InvoiceBase
+  InvoiceDBCreate --|> InvoiceBase
+  InvoiceSearchOptions --|> SearchOptions
+  Payment --|> PaymentBase
+  PaymentCreate --|> PaymentBase
+  PaymentDBCreate --|> PaymentBase
+  PaymentSearchOptions --|> SearchOptions
+  DateRangeReport --|> ReportBase
+  DeliveriesReport --|> DateRangeReport
+  DeliveriesReport --|> DeliveryTotals
+  DeliveryPeriodRow --|> DeliveryTotals
+  DriverActivityReport --|> DateRangeReport
+  DriverActivityReport --|> DeliveryTotals
+  DriverActivityRow --|> DeliveryTotals
+  ReceivablesReport --|> ReportBase
+  RefillProjectionReport --|> ReportBase
+  Tank --|> TankBase
+  TankCreate --|> TankBase
+  TankSearchOptions --|> SearchOptions
+  Truck --|> TruckBase
+  TruckCreate --|> TruckBase
+  TruckSearchOptions --|> SearchOptions
+  User --|> UserBase
+  UserCreate --|> UserBase
+  UserCredentials --|> User
+  UserDBCreate --|> UserBase
+  UserSearchOptions --|> SearchOptions
+  PromethiumResponse --> ResponseMeta : meta
+  ResponseBase --> TableResponseMeta : meta
+  CustomerBase --> CustomerTypes : customer_type
+  ReceivablesRow --> CustomerTypes : customer_type
+  DeliveryOrder --> OrderStatuses : status
+  DeliveryOrderDBCreate --> OrderStatuses : status
+  DeliveryOrderBase --> OrderTypes : order_type
+  Invoice --> InvoiceStatuses : status
+  InvoiceDBCreate --> InvoiceStatuses : status
+  PaymentBase --> PaymentMethods : method
+  ReceivablesReport --> ReceivablesAging : aging
+  DeliveriesReport --> ReportPeriods : group_by
+  UserBase --> UserRoles : role

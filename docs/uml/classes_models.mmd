@@ -1,0 +1,136 @@
+classDiagram
+  class Customers {
+    business_name : Mapped[str | None]
+    customer_type : Mapped[s.CustomerTypes]
+    email : Mapped[str | None]
+    first_name : Mapped[str]
+    invoices : Mapped[list['Invoices']]
+    last_name : Mapped[str]
+    notes : Mapped[str | None]
+    orders : Mapped[list['DeliveryOrders']]
+    payment_terms_days : Mapped[int | None]
+    phone : Mapped[str | None]
+    postal_code : Mapped[str]
+    purchase_order_required : Mapped[bool]
+    state : Mapped[str]
+    street_address : Mapped[str]
+    tanks : Mapped[list['Tanks']]
+    tax_id : Mapped[str | None]
+    town : Mapped[str]
+  }
+  class DeliveryOrders {
+    created_by : Mapped['Users | None']
+    created_by_pid : Mapped[uuid.UUID | None]
+    customer : Mapped['Customers']
+    customer_pid : Mapped[uuid.UUID]
+    delivered_at : Mapped[dt | None]
+    delivered_gallons : Mapped[Decimal | None]
+    delivery_notes : Mapped[str | None]
+    driver : Mapped['Users | None']
+    driver_pid : Mapped[uuid.UUID | None]
+    invoice : Mapped['Invoices | None']
+    order_number : Mapped[str]
+    order_type : Mapped[s.OrderTypes]
+    price_per_gallon : Mapped[Decimal]
+    requested_gallons : Mapped[Decimal]
+    scheduled_on : Mapped[date | None]
+    status : Mapped[s.OrderStatuses]
+    tank : Mapped['Tanks']
+    tank_pid : Mapped[uuid.UUID]
+    truck : Mapped['Trucks | None']
+    truck_pid : Mapped[uuid.UUID | None]
+  }
+  class HasEnabled {
+    enabled : Mapped[bool]
+  }
+  class HasPid {
+    pid : Mapped[uuid.UUID]
+  }
+  class HasTimestamps {
+    created_at : Mapped[dt]
+    updated_at : Mapped[dt]
+  }
+  class Invoices {
+    customer : Mapped['Customers']
+    customer_pid : Mapped[uuid.UUID]
+    due_on : Mapped[date]
+    invoice_number : Mapped[str]
+    issued_on : Mapped[date]
+    notes : Mapped[str | None]
+    order : Mapped['DeliveryOrders | None']
+    order_pid : Mapped[uuid.UUID | None]
+    payments : Mapped[list['Payments']]
+    status : Mapped[s.InvoiceStatuses]
+    subtotal : Mapped[Decimal]
+    tax : Mapped[Decimal]
+    total : Mapped[Decimal]
+  }
+  class Payments {
+    amount : Mapped[Decimal]
+    invoice : Mapped['Invoices']
+    invoice_pid : Mapped[uuid.UUID]
+    method : Mapped[s.PaymentMethods]
+    notes : Mapped[str | None]
+    paid_on : Mapped[date]
+    recorded_by : Mapped['Users | None']
+    recorded_by_pid : Mapped[uuid.UUID | None]
+    reference : Mapped[str | None]
+  }
+  class Tanks {
+    capacity_gallons : Mapped[Decimal]
+    customer : Mapped['Customers']
+    customer_pid : Mapped[uuid.UUID]
+    delivery_instructions : Mapped[str | None]
+    description : Mapped[str | None]
+    estimated_daily_usage_gallons : Mapped[Decimal | None]
+    label : Mapped[str]
+    last_delivery_on : Mapped[date | None]
+    orders : Mapped[list['DeliveryOrders']]
+    postal_code : Mapped[str]
+    state : Mapped[str]
+    street_address : Mapped[str]
+    town : Mapped[str]
+  }
+  class Trucks {
+    capacity_gallons : Mapped[Decimal]
+    license_plate : Mapped[str | None]
+    make : Mapped[str | None]
+    model : Mapped[str | None]
+    model_year : Mapped[int | None]
+    notes : Mapped[str | None]
+    orders : Mapped[list['DeliveryOrders']]
+    truck_number : Mapped[str]
+  }
+  class Users {
+    assigned_orders : Mapped[list['DeliveryOrders']]
+    auth_provider : Mapped[str | None]
+    email : Mapped[str]
+    first_name : Mapped[str]
+    hire_date : Mapped[date | None]
+    last_login_at : Mapped[dt | None]
+    last_name : Mapped[str]
+    license_expires_on : Mapped[date | None]
+    license_number : Mapped[str | None]
+    password_hash : Mapped[str | None]
+    phone : Mapped[str | None]
+    provider_subject : Mapped[str | None]
+    role : Mapped[s.UserRoles]
+  }
+  Customers --|> HasEnabled
+  Customers --|> HasPid
+  Customers --|> HasTimestamps
+  DeliveryOrders --|> HasPid
+  DeliveryOrders --|> HasTimestamps
+  Invoices --|> HasPid
+  Invoices --|> HasTimestamps
+  Payments --|> HasPid
+  Payments --|> HasTimestamps
+  Tanks --|> HasEnabled
+  Tanks --|> HasPid
+  Tanks --|> HasTimestamps
+  Trucks --|> HasEnabled
+  Trucks --|> HasPid
+  Trucks --|> HasTimestamps
+  Users --|> HasEnabled
+  Users --|> HasPid
+  Users --|> HasTimestamps

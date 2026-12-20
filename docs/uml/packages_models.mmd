@@ -1,0 +1,34 @@
+classDiagram
+  class models {
+  }
+  class customers {
+  }
+  class delivery_orders {
+  }
+  class invoices {
+  }
+  class mixins {
+  }
+  class payments {
+  }
+  class tanks {
+  }
+  class trucks {
+  }
+  class users {
+  }
+  models --> customers
+  models --> delivery_orders
+  models --> invoices
+  models --> mixins
+  models --> payments
+  models --> tanks
+  models --> trucks
+  models --> users
+  customers --> mixins
+  delivery_orders --> mixins
+  invoices --> mixins
+  payments --> mixins
+  tanks --> mixins
+  trucks --> mixins
+  users --> mixins

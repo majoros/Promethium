@@ -1,0 +1,226 @@
+classDiagram
+  class AdminPolicy {
+    role : ADMIN
+    can_dispatch_orders() bool
+    can_manage_customers() bool
+    can_manage_invoices() bool
+    can_manage_trucks() bool
+    can_manage_users() bool
+    can_record_delivery(user: s.User, order: s.DeliveryOrder) bool
+    can_view_reports() bool
+  }
+  class AutomaticOrderRules {
+    fills_tank : bool
+    order_type : AUTOMATIC
+    priority : int
+  }
+  class BaseManager {
+    db
+    model : Type[ModelManager]
+    obj : Optional[ReturnSchemaType]
+    object_name : str
+    objs : Optional[List[ReturnSchemaType]]
+    create(data: CreateDBSchemaType) ReturnSchemaType
+    delete(pid: UUID) bool
+    get_all() List[ReturnSchemaType]
+    get_by_pid(pid: UUID) Optional[ReturnSchemaType]
+    get_multiple(pids: List[UUID]) List[ReturnSchemaType]
+    search(search_options, user_pid: Optional[UUID]) tuple[int, List[ReturnSchemaType]]
+    update(pid: UUID, data: UpdateSchemaType) ReturnSchemaType
+  }
+  class CommercialRules {
+    DEFAULT_PAYMENT_TERMS_DAYS : int
+    VOLUME_DISCOUNT_PER_GALLON
+    customer_type : COMMERCIAL
+    display_name(customer: s.Customer) str
+    minimum_delivery_gallons(customer: s.Customer) Decimal
+    payment_terms_days(customer: s.Customer) int
+    price_adjustment_per_gallon(customer: s.Customer) Decimal
+  }
+  class CustomerFactory {
+    err
+    object_name : str
+    create(data: s.CustomerCreate) s.Customer
+    delete(pid: UUID) bool
+    display_name(customer: s.Customer) str
+    get_by_email(email: str) Optional[s.Customer]
+    get_by_pid(pid: UUID) s.Customer
+    get_by_town(town: str, enabled_only: bool) List[s.Customer]
+    get_by_type(customer_type: s.CustomerTypes, enabled_only: bool) List[s.Customer]
+    minimum_delivery_gallons(customer: s.Customer) Decimal
+    payment_terms_days(customer: s.Customer) int
+    price_adjustment_per_gallon(customer: s.Customer) Decimal
+    search(search_options: s.CustomerSearchOptions) tuple[int, List[s.Customer]]
+    update(pid: UUID, data: s.CustomerUpdate) s.Customer
+  }
+  class CustomerRules {
+    customer_type : CustomerTypes
+    display_name(customer: s.Customer) str
+    minimum_delivery_gallons(customer: s.Customer) Decimal
+    payment_terms_days(customer: s.Customer) int
+    price_adjustment_per_gallon(customer: s.Customer) Decimal
+  }
+  class DeliveryOrderFactory {
+    err
+    im
+    object_name : str
+    can_transition(order: s.DeliveryOrder, new_status: s.OrderStatuses) bool
+    cancel(pid: UUID, reason: Optional[str]) s.DeliveryOrder
+    complete(pid: UUID, delivered_gallons: Decimal, delivered_at: Optional[datetime], delivery_notes: Optional[str], create_invoice: bool) s.DeliveryOrder
+    compute_subtotal(order: s.DeliveryOrder, customer: s.Customer) Decimal
+    create(data: s.DeliveryOrderCreate, created_by_pid: Optional[UUID]) s.DeliveryOrder
+    delete(pid: UUID) bool
+    dispatch(pid: UUID) s.DeliveryOrder
+    get_by_customer(customer_pid: UUID) List[s.DeliveryOrder]
+    get_by_driver(driver_pid: UUID, scheduled_on: Optional[date], open_only: bool) List[s.DeliveryOrder]
+    get_by_order_number(order_number: str) Optional[s.DeliveryOrder]
+    get_by_pid(pid: UUID) s.DeliveryOrder
+    get_by_status(status: s.OrderStatuses) List[s.DeliveryOrder]
+    get_delivered_between(start_on: date, end_on: date) List[s.DeliveryOrder]
+    get_scheduled_between(start_on: date, end_on: date, open_only: bool) List[s.DeliveryOrder]
+    schedule(pid: UUID, scheduled_on: date, driver_pid: UUID, truck_pid: UUID) s.DeliveryOrder
+    search(search_options: s.DeliveryOrderSearchOptions, user: Optional[s.User]) tuple[int, List[s.DeliveryOrder]]
+    unit_price(order: s.DeliveryOrder, customer: s.Customer) Decimal
+    update(pid: UUID, data: s.DeliveryOrderUpdate) s.DeliveryOrder
+  }
+  class DispatcherPolicy {
+    role : DISPATCHER
+    can_dispatch_orders() bool
+    can_manage_customers() bool
+    can_manage_invoices() bool
+    can_manage_trucks() bool
+    can_record_delivery(user: s.User, order: s.DeliveryOrder) bool
+    can_view_reports() bool
+  }
+  class DriverPolicy {
+    role : DRIVER
+    can_record_delivery(user: s.User, order: s.DeliveryOrder) bool
+  }
+  class EmergencyOrderRules {
+    SURCHARGE_PER_GALLON
+    order_type : EMERGENCY
+    priority : int
+    surcharge_per_gallon() Decimal
+  }
+  class InvoiceFactory {
+    err
+    object_name : str
+    amount_paid(invoice: s.Invoice) Decimal
+    balance_due(invoice: s.Invoice) Decimal
+    create(data: s.InvoiceCreate) s.Invoice
+    delete(pid: UUID) bool
+    get_by_customer(customer_pid: UUID, open_only: bool) List[s.Invoice]
+    get_by_invoice_number(invoice_number: str) Optional[s.Invoice]
+    get_by_order(order_pid: UUID) Optional[s.Invoice]
+    get_by_pid(pid: UUID) s.Invoice
+    get_open() List[s.Invoice]
+    get_overdue(as_of: Optional[date]) List[s.Invoice]
+    is_overdue(invoice: s.Invoice, as_of: Optional[date]) bool
+    refresh_status(pid: UUID) s.Invoice
+    search(search_options: s.InvoiceSearchOptions) tuple[int, List[s.Invoice]]
+    status_from_payments(invoice: s.Invoice) s.InvoiceStatuses
+    update(pid: UUID, data: s.InvoiceUpdate) s.Invoice
+    void(pid: UUID, reason: Optional[str]) s.Invoice
+  }
+  class OrderRules {
+    fills_tank : bool
+    order_type : OrderTypes
+    priority : int
+    surcharge_per_gallon() Decimal
+  }
+  class PaymentFactory {
+    err
+    im
+    object_name : str
+    create(data: s.PaymentCreate, recorded_by_pid: Optional[UUID]) s.Payment
+    delete(pid: UUID) bool
+    get_by_invoice(invoice_pid: UUID) List[s.Payment]
+    get_by_pid(pid: UUID) s.Payment
+    get_paid_between(start_on: date, end_on: date) List[s.Payment]
+    search(search_options: s.PaymentSearchOptions) tuple[int, List[s.Payment]]
+    update(pid: UUID, data: s.PaymentUpdate) s.Payment
+  }
+  class ReportFactory {
+    db
+    err
+    object_name : str
+    deliveries(start_on: Optional[date], end_on: Optional[date], group_by: s.ReportPeriods) s.DeliveriesReport
+    driver_activity(start_on: Optional[date], end_on: Optional[date]) s.DriverActivityReport
+    receivables(as_of: Optional[date]) s.ReceivablesReport
+    refill_projection(as_of: Optional[date], within_days: int) s.RefillProjectionReport
+  }
+  class ResidentialRules {
+    customer_type : RESIDENTIAL
+  }
+  class RolePolicy {
+    role : UserRoles
+    can_dispatch_orders() bool
+    can_manage_customers() bool
+    can_manage_invoices() bool
+    can_manage_trucks() bool
+    can_manage_users() bool
+    can_record_delivery(user: s.User, order: s.DeliveryOrder) bool
+    can_view_reports() bool
+  }
+  class TankFactory {
+    err
+    object_name : str
+    create(data: s.TankCreate) s.Tank
+    delete(pid: UUID) bool
+    estimated_days_between_fills(tank: s.Tank) Optional[int]
+    get_by_customer(customer_pid: UUID, enabled_only: bool) List[s.Tank]
+    get_by_pid(pid: UUID) s.Tank
+    get_by_town(town: str, enabled_only: bool) List[s.Tank]
+    get_due_for_refill(as_of: Optional[date], within_days: int) List[s.Tank]
+    is_due_for_refill(tank: s.Tank, as_of: Optional[date]) bool
+    refill_due_on(tank: s.Tank) Optional[date]
+    search(search_options: s.TankSearchOptions) tuple[int, List[s.Tank]]
+    update(pid: UUID, data: s.TankUpdate) s.Tank
+  }
+  class TruckFactory {
+    err
+    object_name : str
+    can_carry(truck: s.Truck, gallons: Decimal) bool
+    create(data: s.TruckCreate) s.Truck
+    delete(pid: UUID) bool
+    get_active() List[s.Truck]
+    get_by_pid(pid: UUID) s.Truck
+    get_by_truck_number(truck_number: str) Optional[s.Truck]
+    search(search_options: s.TruckSearchOptions) tuple[int, List[s.Truck]]
+    update(pid: UUID, data: s.TruckUpdate) s.Truck
+  }
+  class UserFactory {
+    err
+    object_name : str
+    authenticate(email: str, password: str) s.User
+    change_password(pid: UUID, current_password: str, new_password: str) bool
+    create(data: s.UserCreate) s.User
+    delete(pid: UUID) bool
+    get_by_email(email: str) Optional[s.User]
+    get_by_pid(pid: UUID) s.User
+    get_by_role(role: s.UserRoles, enabled_only: bool) List[s.User]
+    get_drivers(enabled_only: bool) List[s.User]
+    search(search_options: s.UserSearchOptions) tuple[int, List[s.User]]
+    update(pid: UUID, data: s.UserUpdate) s.User
+  }
+  class WillCallOrderRules {
+    order_type : WILL_CALL
+    priority : int
+  }
+  CommercialRules --|> CustomerRules
+  CustomerFactory --|> BaseManager
+  ResidentialRules --|> CustomerRules
+  AutomaticOrderRules --|> OrderRules
+  DeliveryOrderFactory --|> BaseManager
+  EmergencyOrderRules --|> OrderRules
+  WillCallOrderRules --|> OrderRules
+  InvoiceFactory --|> BaseManager
+  PaymentFactory --|> BaseManager
+  TankFactory --|> BaseManager
+  TruckFactory --|> BaseManager
+  AdminPolicy --|> RolePolicy
+  DispatcherPolicy --|> RolePolicy
+  DriverPolicy --|> RolePolicy
+  UserFactory --|> BaseManager
+  DeliveryOrderFactory --> InvoiceFactory : im
+  PaymentFactory --> InvoiceFactory : im
